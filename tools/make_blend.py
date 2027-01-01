@@ -42,17 +42,19 @@ for name in ("leaves", "frond"):
     al = p.inputs["Alpha"]; col = p.inputs["Base Color"]
     if col.is_linked: t.links.new(col.links[0].from_socket, tr.inputs["Color"])
     tp = t.nodes.new("ShaderNodeBsdfTransparent"); cut = t.nodes.new("ShaderNodeMixShader"); t.links.new(p.outputs[0], mix.inputs[1]); t.links.new(tr.outputs[0], mix.inputs[2]); mix.inputs[0].default_value = .45
+    if col.is_linked: # ใบสว่างขึ้นให้ใกล้เคียงใน Godot
+        g = t.nodes.new("ShaderNodeHueSaturation"); g.inputs["Saturation"].default_value = 1.1; g.inputs["Value"].default_value = 2.2; s = col.links[0].from_socket; t.links.new(s, g.inputs["Color"]); t.links.new(g.outputs[0], col); t.links.new(g.outputs[0], tr.inputs["Color"])
     if al.is_linked:
         src = al.links[0].from_socket; t.links.remove(al.links[0]); al.default_value = 1; t.links.new(src, cut.inputs[0]); t.links.new(tp.outputs[0], cut.inputs[1]); t.links.new(mix.outputs[0], cut.inputs[2]); t.links.new(cut.outputs[0], dst)
     else: t.links.new(mix.outputs[0], dst)
-# แดด ท้องฟ้า กล้อง
-sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); sun.data.energy = 3.5; sun.data.angle = .01; sun.data.color = (1, .95, .86); sun.rotation_euler = (math.radians(38), 0, math.radians(35)); sc.collection.objects.link(sun)
+# แดด (ทิศเดียวกับใน main.tscn) ท้องฟ้า กล้อง
+sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); sun.data.energy = 5.5; sun.data.angle = .01; sun.data.color = (1, .95, .86); sun.rotation_euler = (math.pi / 2 - .74, 0, .8); sc.collection.objects.link(sun)
 w = bpy.data.worlds.new("Sky"); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (.45, .65, .95, 1); bg.inputs[1].default_value = .7
 for name, loc, rot, lens in [("Cam_front", (0, -100, 5), (88, 0, 0), 24), ("Cam_drone", (-95, -190, 125), (58, 0, -33), 26), ("Cam_class", None, None, 18)]:
     cam = bpy.data.objects.new(name, bpy.data.cameras.new(name)); cam.data.lens = lens; cam.data.clip_end = 2000; cam.data.clip_start = .05; sc.collection.objects.link(cam)
     if loc: cam.location = loc; cam.rotation_euler = [math.radians(a) for a in rot]
     else:
         r = next(x for x in json.load(open(os.path.join(here, "map", "rooms.json"))) if x["id"] == "1204"); cam.location = (r["p"][0], -r["p"][2], r["p"][1] + 1.5); cam.rotation_euler = (math.radians(86), 0, r["y"])
-sc.camera = bpy.data.objects["Cam_drone"]; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.render.resolution_x = 1280; sc.render.resolution_y = 720
+sc.camera = bpy.data.objects["Cam_drone"]; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .55; sc.render.resolution_x = 1280; sc.render.resolution_y = 720
 bpy.ops.file.pack_all(); p = os.path.join(here, "blender", "school.blend"); bpy.ops.wm.save_as_mainfile(filepath=p, compress=True)
 print("บันทึก", p, round(os.path.getsize(p) / 1e6, 1), "MB", round(time.time() - t0, 1), "s")
