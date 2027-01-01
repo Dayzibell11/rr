@@ -1,0 +1,46 @@
+[gd_scene load_steps=15 format=3]
+
+[ext_resource type="PackedScene" path="res://map/Building1.scn" id="1_5sxc8"]
+[ext_resource type="PackedScene" path="res://map/Building2.scn" id="2_4a0fh"]
+[ext_resource type="PackedScene" path="res://map/Building3.scn" id="3_6k7jq"]
+[ext_resource type="PackedScene" path="res://map/Building4.scn" id="4_3vclw"]
+[ext_resource type="PackedScene" path="res://map/Hall.scn" id="5_84nka"]
+[ext_resource type="PackedScene" path="res://map/Science.scn" id="6_4vxqs"]
+[ext_resource type="PackedScene" path="res://map/Library.scn" id="7_uug2f"]
+[ext_resource type="PackedScene" path="res://map/Admin.scn" id="8_2rqud"]
+[ext_resource type="PackedScene" path="res://map/Gym.scn" id="9_7rvnl"]
+[ext_resource type="PackedScene" path="res://map/PoolHouse.scn" id="10_qwflu"]
+[ext_resource type="PackedScene" path="res://map/SportsShed.scn" id="11_k5xbv"]
+[ext_resource type="PackedScene" path="res://map/GuardWest.scn" id="12_kah42"]
+[ext_resource type="PackedScene" path="res://map/GuardEast.scn" id="13_rak0f"]
+[ext_resource type="PackedScene" path="res://map/Site.scn" id="14_7a6co"]
+
+[node name="School" type="Node3D"]
+
+[node name="Building1" parent="." instance=ExtResource("1_5sxc8")]
+
+[node name="Building2" parent="." instance=ExtResource("2_4a0fh")]
+
+[node name="Building3" parent="." instance=ExtResource("3_6k7jq")]
+
+[node name="Building4" parent="." instance=ExtResource("4_3vclw")]
+
+[node name="Hall" parent="." instance=ExtResource("5_84nka")]
+
+[node name="Science" parent="." instance=ExtResource("6_4vxqs")]
+
+[node name="Library" parent="." instance=ExtResource("7_uug2f")]
+
+[node name="Admin" parent="." instance=ExtResource("8_2rqud")]
+
+[node name="Gym" parent="." instance=ExtResource("9_7rvnl")]
+
+[node name="PoolHouse" parent="." instance=ExtResource("10_qwflu")]
+
+[node name="SportsShed" parent="." instance=ExtResource("11_k5xbv")]
+
+[node name="GuardWest" parent="." instance=ExtResource("12_kah42")]
+
+[node name="GuardEast" parent="." instance=ExtResource("13_rak0f")]
+
+[node name="Site" parent="." instance=ExtResource("14_7a6co")]

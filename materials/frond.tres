@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://tex/frond.webp" id="1_7tb1k"]
+
+[resource]
+resource_name = "frond"
+transparency = 2
+alpha_scissor_threshold = 0.42
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_color = Color(0.72549, 0.74902, 0.623529, 1)
+albedo_texture = ExtResource("1_7tb1k")
+metallic_specular = 0.4
+roughness = 0.8
+backlight_enabled = true
+backlight = Color(0.14, 0.18, 0.05, 1)
+texture_filter = 5

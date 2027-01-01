@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://tex/city.webp" id="1_45tqx"]
+[ext_resource type="Texture2D" path="res://materials/_ao.res" id="2_3gnsj"]
+
+[resource]
+resource_name = "city"
+albedo_color = Color(0.854902, 0.839216, 0.803922, 1)
+albedo_texture = ExtResource("1_45tqx")
+metallic_specular = 0.4
+roughness = 0.9
+ao_enabled = true
+ao_light_affect = 0.55
+ao_texture = ExtResource("2_3gnsj")
+ao_on_uv2 = true
+uv1_scale = Vector3(0.0416667, 0.0416667, 0.0416667)
+texture_filter = 5

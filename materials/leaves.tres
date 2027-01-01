@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://tex/leaves.webp" id="1_kqmed"]
+
+[resource]
+resource_name = "leaves"
+transparency = 2
+alpha_scissor_threshold = 0.42
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_color = Color(0.662745, 0.709804, 0.588235, 1)
+albedo_texture = ExtResource("1_kqmed")
+metallic_specular = 0.4
+roughness = 0.9
+backlight_enabled = true
+backlight = Color(0.14, 0.18, 0.05, 1)
+texture_filter = 5

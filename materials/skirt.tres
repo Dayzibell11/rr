@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://tex/darkwood.webp" id="1_klib4"]
+[ext_resource type="Texture2D" path="res://materials/_ao.res" id="2_t8u72"]
+
+[resource]
+resource_name = "skirt"
+albedo_color = Color(0.658824, 0.588235, 0.517647, 1)
+albedo_texture = ExtResource("1_klib4")
+metallic_specular = 0.4
+roughness = 0.6
+ao_enabled = true
+ao_light_affect = 0.55
+ao_texture = ExtResource("2_t8u72")
+ao_on_uv2 = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+texture_filter = 5

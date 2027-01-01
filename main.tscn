@@ -1,0 +1,87 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="PackedScene" path="res://map/school.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/doors.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui.gd" id="4"]
+[ext_resource type="Shader" path="res://scripts/sky.gdshader" id="5"]
+[ext_resource type="Texture2D" path="res://tex/clouds.webp" id="6"]
+[ext_resource type="Script" path="res://scripts/room_culling.gd" id="7"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("5")
+shader_parameter/clouds = ExtResource("6")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+process_mode = 1
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.96, 0.9, 1)
+ambient_light_sky_contribution = 0.55
+ambient_light_energy = 0.42
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_white = 2.2
+ssao_enabled = true
+ssao_radius = 0.8
+ssao_intensity = 1.6
+fog_enabled = true
+fog_light_color = Color(0.72, 0.8, 0.88, 1)
+fog_sun_scatter = 0.1
+fog_density = 0.00028
+fog_sky_affect = 0.0
+
+[sub_resource type="CapsuleShape3D" id="cap"]
+radius = 0.25
+height = 1.7
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.92, 0.62, 0)
+light_color = Color(1, 0.955, 0.87, 1)
+light_energy = 0.9
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+directional_shadow_mode = 1
+directional_shadow_max_distance = 90.0
+
+[node name="School" parent="." instance=ExtResource("1")]
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.1, 88)
+floor_snap_length = 0.35
+floor_max_angle = 0.85
+script = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.85, 0)
+shape = SubResource("cap")
+
+[node name="Camera3D" type="Camera3D" parent="Player"]
+position = Vector3(0, 1.58, 0)
+current = true
+fov = 72.0
+near = 0.06
+far = 1200.0
+
+[node name="Doors" type="Node" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("3")
+player = NodePath("../Player")
+
+[node name="RoomCulling" type="Node" parent="."]
+script = ExtResource("7")
+
+[node name="UI" type="CanvasLayer" parent="." node_paths=PackedStringArray("player", "sun")]
+script = ExtResource("4")
+player = NodePath("../Player")
+sun = NodePath("../Sun")
