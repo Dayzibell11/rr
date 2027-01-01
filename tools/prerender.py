@@ -1,6 +1,7 @@
 """วิดีโอพาชมแบบ prerender ด้วย Blender Cycles (ยิงรังสีเต็มรูปแบบ) ใช้เส้นทางกล้องเดียวกับ tools/preview_video.gd
    godot --headless --path . -s tools/preview_video.gd -- cams.json cams
    python tools/prerender.py cams.json โฟลเดอร์ ช็อต[,ช็อต] [ทุกกี่เฟรม] [ตัวอย่างต่อพิกเซล] [ความกว้าง] [GPU]
+   python tools/prerender.py cams.json โฟลเดอร์ geom      (ส่งรูปทรงให้ตัวเติมเฟรม)
    ข้ามเฟรมที่มีไฟล์อยู่แล้ว จึงหยุดแล้วทำต่อได้"""
 import bpy, json, math, os, sys, time
 from mathutils import Matrix
@@ -15,6 +16,26 @@ for x, y, z, a in J["doors"]:
     o = min(D, key=lambda q: (q.matrix_world.translation - C @ Matrix.Translation((x, y, z)).translation).length)
     if (o.matrix_world.translation - C @ Matrix.Translation((x, y, z)).translation).length < .05: m = o.matrix_world.copy(); t = m.translation.copy(); m.translation = (0, 0, 0); m = Matrix.Translation(t) @ Matrix.Rotation(a, 4, "Z") @ m; o.matrix_world = m; n += 1
 print("เปิดประตู", n, "/", len(J["doors"]), flush=True)
+if shots == "geom":   # ส่งรูปทรงและกล้องให้ tools/prerender_fill.cpp เติมเฟรมระหว่างเฟรมหลัก
+    import numpy as np, struct
+    bpy.context.view_layer.update(); f = open(os.path.join(out, "geom.bin"), "wb"); w = lambda *v: f.write(struct.pack("<%di" % len(v), *v)); flag = {"glass": 1, "glassgreen": 1, "blob": 1, "leaves": 2, "frond": 3}; ids = {}; inst = []
+    for k in ("leaves", "frond"):
+        im = next(q.image for q in bpy.data.materials[k].node_tree.nodes if q.type == "TEX_IMAGE"); a = np.empty(im.size[0] * im.size[1] * im.channels, "f4"); im.pixels.foreach_get(a); w(im.size[0], im.size[1]); f.write((a.reshape(-1, im.channels)[:, 3] * 255).astype("u1").tobytes())
+    for o in bpy.data.objects:
+        if o.type == "MESH" and len(o.data.polygons) and not o.hide_render: inst.append((ids.setdefault(o.data.name, len(ids)), np.array(o.matrix_world, "f4")[:3, :].T))
+    w(len(ids))
+    for n in ids:
+        m = bpy.data.meshes[n]; m.calc_loop_triangles(); T = len(m.loop_triangles); v = np.empty(len(m.vertices) * 3, "f4"); m.vertices.foreach_get("co", v); vi = np.empty(T * 3, "i4"); m.loop_triangles.foreach_get("vertices", vi); li = np.empty(T * 3, "i4"); m.loop_triangles.foreach_get("loops", li); mi = np.empty(T, "i4"); m.loop_triangles.foreach_get("material_index", mi)
+        uv = np.zeros(len(m.loops) * 2, "f4")
+        if m.uv_layers: m.uv_layers[0].uv.foreach_get("vector", uv)
+        fl = np.array([flag.get(q.name, 0) if q else 0 for q in m.materials] or [0], "i4")[mi]; w(T); f.write(v.reshape(-1, 3)[vi].tobytes()); f.write(uv.reshape(-1, 2)[li].tobytes()); f.write(fl.tobytes())
+    w(len(inst))
+    for k, q in inst: w(k); f.write(q.tobytes())
+    w(len(J["shots"])); f.write(struct.pack("<f", math.radians(J["fov"])))
+    for q in J["shots"]:
+        w(len(q["frames"]))
+        for a in q["frames"]: f.write(np.array((C @ Matrix(((a[0], a[3], a[6], a[9]), (a[1], a[4], a[7], a[10]), (a[2], a[5], a[8], a[11]), (0, 0, 0, 1)))).transposed(), "f4")[:, :3].tobytes())
+    f.close(); print("geom", len(ids), "mesh", len(inst), "ชิ้น"); sys.exit()
 # ท้องฟ้าไล่สี + เมฆ
 t = sc.world.node_tree; N = t.nodes; L = t.links; bg = next(q for q in N if q.type == "BACKGROUND")
 def node(k, **kw):
