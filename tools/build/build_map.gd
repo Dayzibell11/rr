@@ -748,7 +748,7 @@ func _fence() -> void: # รั้ว + ประตู
 	var seg := func(a: Vector2, b: Vector2) -> void:
 		var d := (b - a).normalized(); var l := a.distance_to(b); G.box("stone", v3((a + b) / 2, .35), Vector3(l, .7, .3), yaw_x(d)); G.box("trim", v3((a + b) / 2, .73), Vector3(l, .08, .4), yaw_x(d)); G.box("dark", v3((a + b) / 2, 1.95), Vector3(l, .05, .05), yaw_x(d)); GC.box(v3((a + b) / 2, 1.2), Vector3(l, 2.4, .3), yaw_x(d)); var k := int(l / 4)
 		for i in k + 1: var p := a + d * l * i / maxi(k, 1); G.box("trim", v3(p, 1.1), Vector3(.45, 2.2, .45), yaw_x(d)); G.box("trim", v3(p, 2.25), Vector3(.6, .12, .6), yaw_x(d))
-		for i in int(l / .4): G.box("dark", v3(a + d * (i + .5) * .4, 1.35), Vector3(.025, 1.25, .025), yaw_x(d))
+		for i in int(l / .4): G.box("wiredark", v3(a + d * (i + .5) * .4, 1.35), Vector3(.025, 1.25, .025), yaw_x(d))
 	var run := func(x0: float, x1: float, z: float, gs: Array) -> void:
 		var x := x0
 		for q in gs: seg.call(Vector2(x, z), Vector2(q[0], z)); x = q[1]
@@ -767,7 +767,7 @@ func _field() -> void: # ลู่ 400 ม. 8 ลู่ + สนามฟุต�
 		P.append(c + Vector2(-36.3, e * sl)) if false else null; G.poly("rubber", P, .065)
 		G.rect("rubber", c.x - 36.3, minf(c.y + e * sl, c.y + e * 20), c.x + 36.3, maxf(c.y + e * sl, c.y + e * 20), .064)
 		G.rect("pavers", c.x + 14, c.y + e * 58 - 1.4, c.x + 23, c.y + e * 58 + 1.4, .075); for k in 2: G.rect("line", c.x - 6 + k * 12, c.y + e * 54, c.x - 5.9 + k * 12, c.y + e * 72, .075)
-	for k in 9: ring("line", c, sl, 36.5 + k * 1.22, 36.55 + k * 1.22, .09, 32)
+	for k in 9: ring("linethin", c, sl, 36.5 + k * 1.22, 36.55 + k * 1.22, .09, 32)
 	G.rect("line", c.x - 46.3, c.y - .05, c.x - 36.5, c.y + .05, .1); G.rect("line", c.x + 36.5, c.y + 38, c.x + 46.3, c.y + 38.1, .1)
 	var x0 := c.x - 34; var x1 := c.x + 34; var z0 := c.y - 52.5; var z1 := c.y + 52.5; var y := .115
 	G.rect("turf_b", x0 - 1.6, z0 - 1.6, x1 + 1.6, z1 + 1.6, .085)
@@ -805,13 +805,13 @@ func _courts(p: Vector4) -> void:
 		G.bar("steel", Vector3(203, 6.6, z0 + 3.5), Vector3(211, 5.9, z0 + 3.5), .1); G.bar("steel", Vector3(203, 3.5, z0 + 3.5), Vector3(207.5, 6.0, z0 + 3.5), .08)
 	# เทนนิส / บาส
 	var tennis := func(cx: float, cz: float) -> void:
-		G.rect("court_blue", cx - 5.5, cz - 11.9, cx + 5.5, cz + 11.9, .05); frame("line", cx - 5.485, cz - 11.885, cx + 5.485, cz + 11.885, .07, .06)
-		for e in [-1, 1]: G.rect("line", cx + e * 4.115 - .03, cz - 11.88, cx + e * 4.115 + .03, cz + 11.88, .06); G.rect("line", cx - 4.1, cz + e * 6.4 - .03, cx + 4.1, cz + e * 6.4 + .03, .06)
-		G.rect("line", cx - .03, cz - 6.4, cx + .03, cz + 6.4, .06); sput("tnet", cx, cz)
+		G.rect("court_blue", cx - 5.5, cz - 11.9, cx + 5.5, cz + 11.9, .05); frame("linethin", cx - 5.485, cz - 11.885, cx + 5.485, cz + 11.885, .07, .06)
+		for e in [-1, 1]: G.rect("linethin", cx + e * 4.115 - .03, cz - 11.88, cx + e * 4.115 + .03, cz + 11.88, .06); G.rect("linethin", cx - 4.1, cz + e * 6.4 - .03, cx + 4.1, cz + e * 6.4 + .03, .06)
+		G.rect("linethin", cx - .03, cz - 6.4, cx + .03, cz + 6.4, .06); sput("tnet", cx, cz)
 	G.rect("court_green", 226, -95, 281, -56, .03); for k in 3: tennis.call(236.0 + k * 17.5, -75.5)
 	G.rect("court_green", 251, -51, 276, 26, .03); tennis.call(263.5, 9)
-	var bx := 263.5; var bz := -29.0; G.rect("court_blue", bx - 9, bz - 16, bx + 9, bz + 16, .045); frame("line", bx - 7.5, bz - 14, bx + 7.5, bz + 14, .06, .055); G.rect("line", bx - 7.5, bz - .03, bx + 7.5, bz + .03, .055); arcl("line", Vector2(bx, bz), 1.8, 0, TAU, .06, .055, 32)
-	for e in [-1, 1]: G.rect("court_green", bx - 2.45, minf(bz + e * 14, bz + e * 8.2), bx + 2.45, maxf(bz + e * 14, bz + e * 8.2), .05); frame("line", bx - 2.45, minf(bz + e * 14, bz + e * 8.2), bx + 2.45, maxf(bz + e * 14, bz + e * 8.2), .06, .057); arcl("line", Vector2(bx, bz + e * 8.2), 1.8, 0, TAU, .06, .057, 32); arcl("line", Vector2(bx, bz + e * 12.4), 6.75, PI if e > 0 else 0.0, TAU if e > 0 else PI, .06, .057, 32); sput("hoop", bx, bz + e * 15.0, PI if e > 0 else 0.0)
+	var bx := 263.5; var bz := -29.0; G.rect("court_blue", bx - 9, bz - 16, bx + 9, bz + 16, .045); frame("linethin", bx - 7.5, bz - 14, bx + 7.5, bz + 14, .06, .055); G.rect("linethin", bx - 7.5, bz - .03, bx + 7.5, bz + .03, .055); arcl("linethin", Vector2(bx, bz), 1.8, 0, TAU, .06, .055, 32)
+	for e in [-1, 1]: G.rect("court_green", bx - 2.45, minf(bz + e * 14, bz + e * 8.2), bx + 2.45, maxf(bz + e * 14, bz + e * 8.2), .05); frame("linethin", bx - 2.45, minf(bz + e * 14, bz + e * 8.2), bx + 2.45, maxf(bz + e * 14, bz + e * 8.2), .06, .057); arcl("linethin", Vector2(bx, bz + e * 8.2), 1.8, 0, TAU, .06, .057, 32); arcl("linethin", Vector2(bx, bz + e * 12.4), 6.75, PI if e > 0 else 0.0, TAU if e > 0 else PI, .06, .057, 32); sput("hoop", bx, bz + e * 15.0, PI if e > 0 else 0.0)
 	# รั้วตาข่าย
 	for r in [[226, -95, 281, -56], [251, -51, 276, 26]]:
 		for s in [[r[0], r[1], r[2], r[1]], [r[0], r[3], r[2], r[3]], [r[2], r[1], r[2], r[3]], [r[0], r[1], r[0], r[3]]]:
@@ -819,7 +819,7 @@ func _courts(p: Vector4) -> void:
 			for i in k + 1: G.box("green", v3(a + t * l * i / k, 1.75), Vector3(.07, 3.5, .07))
 			var gap := 3.2 if s[1] == r[3] and s[3] == r[3] else 0.0 # ช่องทางเข้า
 			for h in [.1, 1.2, 2.4, 3.5]: G.box("green", v3(a + t * (l - gap) / 2, h), Vector3(l - gap, .05, .05), yaw_x(t))
-			for i in int((l - gap) / .6): G.box("green", v3(a + t * (i + .5) * .6, 1.8), Vector3(.014, 3.4, .014))
+			for i in int((l - gap) / .6): G.box("wiregreen", v3(a + t * (i + .5) * .6, 1.8), Vector3(.014, 3.4, .014))
 			GC.box(v3(a + t * (l - gap) / 2, 1.75), Vector3(l - gap, 3.5, .1), yaw_x(t))
 			if gap > 0: G.box("green", v3(b - t * gap, 1.75), Vector3(.1, 3.5, .1))
 

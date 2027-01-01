@@ -272,6 +272,7 @@ const MATS := {
 	"asphalt": ["asphalt", 4.0, true, "#c4c4c8", .95, 0], "pavers": ["pavers", 2.4, true, "#cfc8bb", .9, 0], "redpave": ["redpave", 1.6, true, "#ffffff", .9, 0], "brick": ["brick", 1.0, true, "#ffffff", .9, 0], "stonedark": ["pavers", 1.6, true, "#a08c74", .9, 0],
 	"grass": ["grass", 3.0, true, "#c9c8a8", 1, 0], "turf_a": ["turf", 2.0, true, "#ffffff", 1, 0], "turf_b": ["turf", 2.0, true, "#c3d6b8", 1, 0], "rubber": ["rubber", 2.0, true, "#ffffff", .95, 0], "farground": ["grass", 14.0, false, "#9a9a78", 1, 0],
 	"court_blue": ["acrylic", 3.0, true, "#2f6fb8", .8, 0], "court_green": ["acrylic", 3.0, true, "#3c8f6b", .8, 0], "line": ["acrylic", 3.0, false, "#ffffff", .7, 0], "lineyellow": ["acrylic", 3.0, false, "#f2c230", .7, 0], "lineblack": ["acrylic", 3.0, false, "#2b2b30", .5, 0],
+	"linethin": ["acrylic", 3.0, false, "#ffffff", .7, 0, "fade"], "wiredark": ["acrylic", 1.5, false, "#2c2e33", .5, 0, "fade"], "wiregreen": ["acrylic", 1.5, false, "#3a9152", .5, 0, "fade"],   # เส้นบางกว่าพิกเซลเมื่ออยู่ไกล: จางหายแทนการกระพริบ
 	"pooltile": ["pooltile", 1.2, true, "#ffffff", .3, 0], "laminate": ["laminate", 1.0, false, "#ffffff", .45, 0], "darkwood": ["darkwood", 1.0, true, "#ffffff", .4, 0], "steel": ["steel", .6, false, "#ffffff", .35, .7], "alu": ["steel", .6, false, "#f3f3f1", .5, .15],
 	"white": ["acrylic", 1.5, false, "#f6f6f3", .5, 0], "grey": ["acrylic", 1.5, false, "#8d9398", .6, 0], "dark": ["acrylic", 1.5, false, "#2c2e33", .5, 0], "red": ["acrylic", 1.5, false, "#c8322f", .5, 0], "blue": ["acrylic", 1.5, false, "#2b5fb0", .5, 0], "green": ["acrylic", 1.5, false, "#3a9152", .5, 0], "yellow": ["acrylic", 1.5, false, "#f0bf33", .5, 0], "orange": ["acrylic", 1.5, false, "#e67a2e", .5, 0], "gold": ["steel", .6, false, "#e2b64a", .3, .8], "pink": ["acrylic", 1.5, false, "#e29ab0", .6, 0], "skin": ["acrylic", 1.5, false, "#e5bd97", .8, 0],
 	"fab_blue": ["fabric", .4, true, "#33558f", 1, 0], "fab_red": ["fabric", .4, true, "#a52c38", 1, 0], "fab_green": ["fabric", .4, true, "#4f8a68", 1, 0], "fab_beige": ["fabric", .4, true, "#d9c8a5", 1, 0], "fab_navy": ["fabric", .4, true, "#22305a", 1, 0], "fab_white": ["fabric", .4, true, "#ffffff", 1, 0], "canopy": ["fabric", .8, true, "#ffffff", .8, 0, "two"],
@@ -301,9 +302,10 @@ static func make_mats() -> Dictionary:
 		if d[2]:
 			m.normal_enabled = true; m.normal_texture = load("res://tex/%s.webp" % (d[2] if d[2] is String else d[0] + "_n"))
 		if o not in ["blob", "glass", "water"]: m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true   # สีรายชิ้นของ MultiMesh = แสงอบ ณ จุดนั้น
-		if o == "" or o == "vc":
+		if o in ["", "vc", "fade"]:
 			m.ao_enabled = true; m.ao_texture = aot; m.ao_on_uv2 = true; m.ao_light_affect = .25
 		match o:
+			"fade": m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 95.0; m.distance_fade_max_distance = 35.0
 			"two": m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			"leaf":
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = .42; m.backlight_enabled = true; m.backlight = Color(.14, .18, .05)
