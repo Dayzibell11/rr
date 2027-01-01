@@ -65,13 +65,17 @@ func warp_map(p: Vector2) -> void:
 	player.warp(Vector3(w.x, (h.position.y if h else 0.0) + .1, w.y), player.rotation.y); big.visible = false
 
 func quality() -> void:
-	var v := get_viewport(); v.scaling_3d_scale = [.62, .85, 1.0][q]; v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]; sun.shadow_enabled = q > 0; sun.directional_shadow_max_distance = [50.0, 90.0, 180.0][q]
+	var v := get_viewport(); v.scaling_3d_scale = [.62, .85, 1.0][q]; v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]; sun.shadow_enabled = q > 0; shadow_range()
+
+## โดรนเห็นไกลกว่า จึงขยายระยะเงาตามความสูง
+func shadow_range() -> void: sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q == 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = [50.0, 90.0, 140.0][q] + (clampf(player.position.y * 3.0, 0, 300) if player.fly else 0.0)
 
 func _process(_dt: float) -> void:
 	var p := player.global_position; var k := (Vector2(p.x, p.z) - MAP.position) / MAP.size
 	for d in [[dot, mini], [dot2, mapimg]]: d[0].position = k.clamp(Vector2.ZERO, Vector2.ONE) * d[1].size; d[0].rotation = -player.rotation.y
 	if knob: knob.position = Vector2(43, 43) + player.stick * 50
 	if Engine.get_process_frames() % 12: return
+	shadow_range()
 	var best := 1e9; var b := {}
 	for r in rooms:
 		if absf(r.p[1] - .1 - p.y) > 1.5: continue

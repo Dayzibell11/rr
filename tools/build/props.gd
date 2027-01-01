@@ -16,6 +16,11 @@ func blob(m: L.MB, w: float, d: float) -> void:
 
 func P(n: String, col: Vector3, f: Callable) -> void:
 	var m := L.MB.new(); f.call(m)
+	for k in ["leaves", "frond"]: # ใบด้านในและด้านล่างของพุ่มมืดกว่า ให้พุ่มดูมีมวล
+		if not m.s.has(k): continue
+		var q: L.Surf = m.s[k]; var a := Vector3.ONE * INF; var b := -a; q.c.clear()
+		for v in q.v: a = a.min(v); b = b.max(v)
+		for v in q.v: var d := (v - (a + b) / 2) / (b - a) * 2; var t := clampf(d.length() * .55 + d.y * .35 + .2, 0, 1) if k == "leaves" else clampf(Vector2(d.x, d.z).length() * .9 + .35, 0, 1); var g := lerpf(.38, .92, t); q.c.append(Color(g, g, g * .96))
 	var mesh := m.mesh(mats); mesh.resource_name = n
 	ResourceSaver.save(mesh, "res://props/%s.res" % n, ResourceSaver.FLAG_COMPRESS); mesh.take_over_path("res://props/%s.res" % n)
 	out[n] = {"mesh": mesh, "col": col}

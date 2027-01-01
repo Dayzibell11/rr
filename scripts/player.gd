@@ -45,6 +45,10 @@ func warp(p: Vector3, yaw: float) -> void:
 	if fly: set_fly(false)
 	global_position = p; rotation.y = yaw; cam.rotation.x = 0; velocity = Vector3.ZERO; reset_physics_interpolation()
 
+## ระยะใกล้ของกล้อง: เดินในห้องต้องชิดได้ แต่บินสูงเพิ่มระยะเพื่อให้ความลึกละเอียด พื้นไกล ๆ ไม่กระพริบ
+func _process(_dt: float) -> void:
+	cam.near = clampf((cam.global_position.y - 18.0) * 0.05, 0.1, 1.0) if fly else 0.1
+
 func _physics_process(dt: float) -> void:
 	var k := func(a: Key, b: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit

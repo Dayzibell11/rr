@@ -38,19 +38,56 @@ func _init() -> void:
 	var P := Props.new(); P.atlas = atlas; P.mats = mats; props = P.build()
 	R = Rooms.new(); R.props = props; R.atlas = atlas
 	school = Node3D.new(); school.name = "School"
+	bake = "dump" in OS.get_cmdline_user_args(); Lib.LM.on = true
+	if bake: _dump_start()
+	elif FileAccess.file_exists("res://tools/build/light_inst.bin"): inst_light = FileAccess.get_file_as_bytes("res://tools/build/light_inst.bin")
 	_academic(); _gym(); _small(); _site()
+	if bake: _dump_end()
+	elif inst_light.size() != inst_i: push_error("แสงอบไม่ตรงกับแผนที่ (%d/%d ชิ้น) ให้รัน tools/bake.sh ใหม่" % [inst_light.size(), inst_i])
 	var ps := PackedScene.new(); ps.pack(school); ResourceSaver.save(ps, "res://map/school.tscn")
 	FileAccess.open("res://map/rooms.json", FileAccess.WRITE).store_string(JSON.stringify(index))
 	print("สร้างเสร็จ: ", index.size(), " ห้อง  ", Time.get_ticks_msec() - t0, " ms"); quit()
+
+# ================= ส่งออกให้ตัวอบแสง (tools/bake_light.cpp) =================
+var bake := false; var inst_light := PackedByteArray(); var inst_i := 0; var D: FileAccess; var dm := {}; var dmats := []
+func _dump_start() -> void: D = FileAccess.open("res://tools/build/bake.bin", FileAccess.WRITE)
+func _dump_mesh(m: Mesh) -> int:
+	if dm.has(m): return dm[m]
+	var n := dm.size(); dm[m] = n; var vs := PackedVector3Array(); var ms := PackedInt32Array()
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var k := m.surface_get_material(i).resource_name; var base := _dump_mat(k)
+		for q in range(0, ix.size(), 3):
+			vs.append(v[ix[q]]); vs.append(v[ix[q + 1]]); vs.append(v[ix[q + 2]]); var g := 255
+			if c and k in ["plain", "metal"]: g = int(clampf((c[ix[q]] as Color).srgb_to_linear().get_luminance(), 0, 1) * 255)
+			ms.append(base | g << 8)
+	D.store_32(1); D.store_32(ms.size()); D.store_buffer(vs.to_byte_array()); D.store_buffer(ms.to_byte_array()); return n
+func _dump_mat(k: String) -> int:
+	for i in dmats.size(): if dmats[i][0] == k: return i
+	var m: StandardMaterial3D = mats[k]; var g := m.albedo_color.srgb_to_linear().get_luminance()
+	if m.albedo_texture and k != "blob":
+		var im := m.albedo_texture.get_image().duplicate() as Image
+		if im.is_compressed(): im.decompress()
+		im.clear_mipmaps(); im.resize(8, 8, Image.INTERPOLATE_TRILINEAR); var t := 0.0
+		for p in 64: t += im.get_pixel(p % 8, p / 8).srgb_to_linear().get_luminance() / 64
+		g *= t
+	var o: String = Lib.MATS[k][6] if Lib.MATS[k].size() > 6 else ""; dmats.append([k, g, {"glass": 1, "blob": 1, "water": 1, "leaf": 2}.get(o, 0)]); return dmats.size() - 1
+func _dump_inst(m: Mesh, ts: Array, lit: bool) -> void:
+	var n := _dump_mesh(m); var b := m.get_aabb(); D.store_32(2); D.store_32(n); D.store_32(ts.size()); D.store_32(1 if lit else 0)
+	for v in [b.position, b.size]: D.store_float(v.x); D.store_float(v.y); D.store_float(v.z)
+	for t: Transform3D in ts: for q in [t.basis.x, t.basis.y, t.basis.z, t.origin]: D.store_float(q.x); D.store_float(q.y); D.store_float(q.z)
+func _dump_end() -> void:
+	D.store_32(3); D.store_32(Lib.LM.rec.size() / 16); D.store_buffer(Lib.LM.rec.to_byte_array()); D.store_32(4); D.store_32(dmats.size())
+	for m in dmats: D.store_float(m[1]); D.store_32(m[2])
+	D.store_32(0); D.close(); print("  แสงอบ: ", Lib.LM.rec.size() / 16, " ระนาบ สูง ", Lib.LM.ny, " พิกเซล  ของ ", inst_i, " ชิ้น")
 
 # ================= ผนัง =================
 ## A->B, P = ทิศด้านใน. ops: {s,w,y0,y1,k}  k = door/glassdoor/gap/win/arch
 func wall(b: Bld, fl: int, A: Vector2, Bp: Vector2, P: Vector2, y: float, c: Dictionary, ops: Array) -> void:
 	var len := A.distance_to(Bp); var d := (Bp - A) / len
 	ops.sort_custom(func(a, e): return a.s < e.s)
-	_face(c.mbp, c.mp, A, d, len, P, T / 2, y, y + c.hp, y, ops, c.get("aop", true))
-	if c.has("skirt"): _face(c.mbp, "skirt", A, d, len, P, T / 2 + .012, y, y + .1, y, ops, false)
-	if c.get("mn", "") != "": _face(c.mbn, c.mn, A, d, len, -P, T / 2, y + c.get("yn", 0.0), y + c.hn, y, ops, c.get("aon", false))
+	_face(c.mbp, c.mp, A, d, len, P, T / 2, y, y + c.hp, y, ops)
+	if c.has("skirt"): _face(c.mbp, "skirt", A, d, len, P, T / 2 + .012, y, y + .1, y, ops)
+	if c.get("mn", "") != "": _face(c.mbn, c.mn, A, d, len, -P, T / 2, y + c.get("yn", 0.0), y + c.hn, y, ops)
 	var col: Lib.Col = b.col[fl]; var x := 0.0; var yaw := yaw_x(d); var top: float = maxf(c.hp, c.hn)
 	for o in ops:
 		if o.k in ["door", "gap", "glassdoor"]:
@@ -61,14 +98,13 @@ func wall(b: Bld, fl: int, A: Vector2, Bp: Vector2, P: Vector2, y: float, c: Dic
 	if len > x + .01: col.box(v3(A + d * (x + len) / 2, y + top / 2), Vector3(len - x, top, T), yaw)
 	for o in ops: _opening(b, fl, A, d, P, y, c, o)
 
-func _face(mb: MB, mat: String, A: Vector2, d: Vector2, len: float, N: Vector2, off: float, y0: float, y1: float, y: float, ops: Array, ao: bool) -> void:
-	var base := A + N * off; var flip := d.dot(Vector2(N.y, -N.x)) < 0; var H := y1 - y0
+func _face(mb: MB, mat: String, A: Vector2, d: Vector2, len: float, N: Vector2, off: float, y0: float, y1: float, y: float, ops: Array) -> void:
+	var base := A + N * off; var flip := d.dot(Vector2(N.y, -N.x)) < 0
 	var strip := func(xa: float, xb: float, ya: float, yb: float) -> void:
 		ya = maxf(ya, y0); yb = minf(yb, y1)
 		if xb - xa < .004 or yb - ya < .004: return
 		var p := base + d * (xb if flip else xa); var q := base + d * (xa if flip else xb); var u := len - xb if flip else xa
-		var r := Rect2(u / len, (ya - y0) / H, (xb - xa) / len, (yb - ya) / H) if ao else Lib.NOAO
-		mb.quad(mat, v3(p, ya), v3(q, ya), v3(q, yb), v3(p, yb), Vector2(u, ya), r)
+		mb.quad(mat, v3(p, ya), v3(q, ya), v3(q, yb), v3(p, yb), Vector2(u, ya))
 	var x := 0.0
 	for o in ops:
 		strip.call(x, o.s - o.w / 2, y0, y1); strip.call(o.s - o.w / 2, o.s + o.w / 2, y0, y + o.y0); strip.call(o.s - o.w / 2, o.s + o.w / 2, y + o.y1, y1); x = o.s + o.w / 2
@@ -129,8 +165,8 @@ func new_room(b: Bld, fl: int, type: String, name: String, o: Vector2, ds: Vecto
 	r.id = "%d%d%02d" % [b.no, fl + 1, k]; b.rooms.append(r); return r
 
 func ceil_floor(r: Rooms.Room, mb: MB, pts: PackedVector2Array, y: float, fm: String, cm: String, col: Lib.Col) -> void:
-	if fm != "": mb.poly(fm, pts, y, true, true); col.poly(pts, y)
-	if cm != "": mb.poly(cm, pts, y + CH, false, true)
+	if fm != "": mb.poly(fm, pts, y); col.poly(pts, y)
+	if cm != "": mb.poly(cm, pts, y + CH, false)
 
 func stair(b: Bld, fl: int, o: Vector2, ds: Vector2, db: Vector2, w: float, D: float, y: float) -> void:
 	var top := fl == b.floors - 1; var run := 3.6; var land := 2.0; var bs := D - .1 - land - run; var mb: MB = b.hall[fl]; var col: Lib.Col = b.col[fl]
@@ -211,7 +247,7 @@ func row(b: Bld, fl: int, o: Vector2, ds: Vector2, db: Vector2, D: float, bays: 
 		if i == bays.size() - 1: sh.box("trim" if fl > 0 else ext, v3(e + db * (D + .12), y + FH / 2 + base / 2), Vector3(.45, FH - base, .3), yaw_x(ds))
 		# ผนังกั้นห้อง
 		if i > 0:
-			var l: Rooms.Room = rs[i - 1]; var lt: Array = R.finish(bays[i - 1].k); wall(b, fl, a, a + db * D, ds, y, {"mp": fn[1], "mbp": mb, "hp": hp, "mn": lt[1], "mbn": l.mb if l else b.hall[fl], "hn": CH if l or fl == b.floors - 1 else FH, "aon": true, "skirt": 1}, [])
+			var l: Rooms.Room = rs[i - 1]; var lt: Array = R.finish(bays[i - 1].k); wall(b, fl, a, a + db * D, ds, y, {"mp": fn[1], "mbp": mb, "hp": hp, "mn": lt[1], "mbn": l.mb if l else b.hall[fl], "hn": CH if l or fl == b.floors - 1 else FH, "skirt": 1}, [])
 		s += q.w
 	sh.box("trim", v3(o + ds * total / 2 + db * (D + .14), y + FH - .16), Vector3(total + .5, .32, .42), yaw_x(ds))
 	for side in 2:
@@ -224,11 +260,11 @@ func row(b: Bld, fl: int, o: Vector2, ds: Vector2, db: Vector2, D: float, bays: 
 			for j in k: ops.append({"s": (j + .5) * D / k, "w": 1.9, "y0": .9, "y1": 2.75, "k": "blind"})
 		wall(b, fl, a, a + db * D, n, y, {"mp": fn[1], "mbp": r.mb if r else b.hall[fl], "hp": CH if r or fl == b.floors - 1 else FH, "mn": "", "mbn": sh, "hn": FH, "skirt": 1}, [])
 		if e: # หน้าต่างหลอก (ภายในเป็นผนังทึบ)
-			_face(sh, ext, a, db, D, -n, T / 2, y + base, y + FH, y, [], false)
+			_face(sh, ext, a, db, D, -n, T / 2, y + base, y + FH, y, [])
 			for z in ops:
 				var c: Vector2 = a + db * z.s - n * (T / 2 + .02); sh.box("alu", v3(c, y + 1.82), Vector3(2.0, 1.95, .05), yaw_x(db)); sh.box("glassfar", v3(c - n * .02, y + 1.82), Vector3(1.86, 1.81, .05), yaw_x(db)); sh.box("alu", v3(c - n * .03, y + 1.82), Vector3(.05, 1.85, .06), yaw_x(db))
 			sh.box("trim", v3(a + db * D / 2 - n * .14, y + FH - .16), Vector3(D + .5, .32, .42), yaw_x(db))
-		elif en.has("mb"): _face(en.mb, "wallpaint", a, db, D, -n, T / 2, y, y + CH, y, [], true)
+		elif en.has("mb"): _face(en.mb, "wallpaint", a, db, D, -n, T / 2, y, y + CH, y, [])
 
 func _v(p: Vector3) -> Array: return [snappedf(p.x, .01), snappedf(p.y, .01), snappedf(p.z, .01)]
 
@@ -399,11 +435,15 @@ func img(mb: MB, k: String, c: Vector3, n: Vector2, w: float, h: float, mat := "
 func mi(parent: Node, name: String, mesh: Mesh, end := 0.0, begin := 0.0, shadow := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.name = name; n.mesh = mesh; n.visibility_range_end = end; n.visibility_range_begin = begin; n.visibility_range_end_margin = 2.0 if end > 0 else 0.0
 	if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if bake and name not in ["Far", "HallFar", "Flag"] and not name.begins_with("Door"): _dump_inst(mesh, [Transform3D.IDENTITY], false)
 	parent.add_child(n); return n
 
 func mm(parent: Node, k: String, ts: Array, end := 0.0, shadow := false) -> void:
-	var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.mesh = props[k].mesh; m.instance_count = ts.size()
-	for i in ts.size(): m.set_instance_transform(i, ts[i])
+	var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; m.mesh = props[k].mesh; m.instance_count = ts.size()
+	if bake: _dump_inst(m.mesh, ts, true)
+	for i in ts.size():
+		var g := inst_light[inst_i] / 128.0 if inst_i < inst_light.size() else 1.0; inst_i += 1
+		m.set_instance_transform(i, ts[i]); m.set_instance_color(i, Color(g, g, g))
 	var n := MultiMeshInstance3D.new(); n.name = k; n.multimesh = m; n.visibility_range_end = end
 	if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(n)
@@ -415,7 +455,7 @@ func save_bld(b: Bld, far_all := 0.0) -> void:
 		if not b.hall[fl].empty(): mi(F, "Hall", b.hall[fl].mesh(mats), 75)
 		if not b.hallfar[fl].empty(): mi(F, "HallFar", b.hallfar[fl].mesh(mats), 0, 75, false)
 		if b.id in ["Hall", "Science", "Library"]: # ไฟโถงกลาง
-			for p in b.hall_lights: var li := OmniLight3D.new(); li.name = "HallLight"; li.position = v3(p, b.y0 + fl * FH + 2.7); li.omni_range = 9.5; li.omni_attenuation = .7; li.light_energy = .5; li.light_color = Color("#fff3de"); li.light_specular = .2; li.distance_fade_enabled = true; li.distance_fade_begin = 30.0; F.add_child(li, true)
+			for p in b.hall_lights: var li := OmniLight3D.new(); li.name = "HallLight"; li.position = v3(p, b.y0 + fl * FH + 2.7); li.omni_range = 9.5; li.omni_attenuation = .7; li.light_energy = .25; li.light_color = Color("#fff3de"); li.light_specular = .2; li.distance_fade_enabled = true; li.distance_fade_begin = 30.0; F.add_child(li, true)
 		for k in b.items[fl]: mm(F, k, b.items[fl][k], 0.0 if k in ["hvac", "solarpanel"] else 60.0)
 		for r in b.rooms:
 			if r.fl != fl + 1: continue
@@ -429,7 +469,7 @@ func save_bld(b: Bld, far_all := 0.0) -> void:
 				var na := clampi(int(round(r.L / 7.0)), 1, 3); var nb := clampi(int(round(r.D / 8.0)), 1, 2)
 				for i in na:
 					for j in nb:
-						var li := OmniLight3D.new(); li.name = "Light%d%d" % [i, j]; li.position = r.p3(r.L * (i + .5) / na, r.D * (j + .5) / nb, CH - .7); li.omni_range = 8.0; li.omni_attenuation = .7; li.light_energy = .62; li.light_color = Color("#fff3de"); li.light_specular = .25; li.distance_fade_enabled = true; li.distance_fade_begin = 24.0; li.distance_fade_length = 8.0; de.add_child(li)
+						var li := OmniLight3D.new(); li.name = "Light%d%d" % [i, j]; li.position = r.p3(r.L * (i + .5) / na, r.D * (j + .5) / nb, CH - .7); li.omni_range = 8.0; li.omni_attenuation = .7; li.light_energy = .3; li.light_color = Color("#fff3de"); li.light_specular = .25; li.distance_fade_enabled = true; li.distance_fade_begin = 24.0; li.distance_fade_length = 8.0; de.add_child(li)
 			for k in r.items: mm(de, k, r.items[k], (NEAR if k in ["lamp", "curtain"] else NEAR_ITEM) + big)
 		var body := StaticBody3D.new(); body.name = "Collision"; F.add_child(body); var cs := CollisionShape3D.new(); cs.name = "Shape"; cs.shape = b.col[fl].shape(); body.add_child(cs)
 		var ld := Node3D.new(); ld.name = "Labels"; F.add_child(ld); var i := 0
@@ -439,7 +479,7 @@ func save_bld(b: Bld, far_all := 0.0) -> void:
 		var dn := Node3D.new(); dn.name = "Doors"; F.add_child(dn); i = 0
 		for d in b.doors:
 			if d.fl != fl: continue
-			var m := mi(dn, "Door%d" % i, props[d.k].mesh, 46, 0, false); i += 1; m.transform = d.t; m.add_to_group("doors", true); m.set_meta("open", d.open); m.set_meta("center", d.c)
+			var m := mi(dn, "Door%d" % i, props[d.k].mesh, 46, 0, false); i += 1; m.transform = d.t; (_dump_inst(m.mesh, [d.t], false) if bake else null); m.add_to_group("doors", true); m.set_meta("open", d.open); m.set_meta("center", d.c)
 	own(nd, nd); var ps := PackedScene.new(); ps.pack(nd); var path := "res://map/%s.scn" % b.id; ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)
 	var inst: Node = load(path).instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE); school.add_child(inst); inst.owner = school; print("  ", b.name, ": ", b.rooms.size(), " ห้อง")
 
@@ -552,7 +592,7 @@ func _gym() -> void:
 	for e in [-1, 1]:
 		var w0: Vector2 = pt.call(24 * e, -38); var w1: Vector2 = pt.call(24 * e, 24); var wo := []
 		for k in 9: wo.append({"s": 4 + k * 6.3, "w": 4.2, "y0": 2.2, "y1": 5.0, "k": "win"})
-		_face(mb, "wallpaint", w0, (w1 - w0).normalized(), 62, ex * -e, .11, y + CH, y + FH + .05, y, [], false); wall(b, 1, w0, w1, ex * -e, y + FH, {"mp": "wallpaint", "mbp": mb, "hp": H - FH, "mn": "plaster", "mbn": sh, "hn": H - FH, "gm": mb, "gf": b.hallfar[0]}, wo)
+		_face(mb, "wallpaint", w0, (w1 - w0).normalized(), 62, ex * -e, .11, y + CH, y + FH + .05, y, []); wall(b, 1, w0, w1, ex * -e, y + FH, {"mp": "wallpaint", "mbp": mb, "hp": H - FH, "mn": "plaster", "mbn": sh, "hn": H - FH, "gm": mb, "gf": b.hallfar[0]}, wo)
 		wall(b, 1, w1, pt.call(24 * e, 27), ex * -e, y + 2 * FH, {"mp": "wallpaint", "mbp": mb, "hp": H - 2 * FH, "mn": "plaster", "mbn": sh, "hn": H - 2 * FH}, [])
 		for k in 6: mb.box("steel", v3(pt.call(e * 23.7, -36 + k * 11.5), y + H / 2), Vector3(.35, H, .4), yaw_x(ex)) if k != 5 else null
 	wall(b, 0, pt.call(-24, -38), pt.call(24, -38), f, y, {"mp": "wallpaint", "mbp": mb, "hp": H + 3, "mn": "brick", "mbn": sh, "hn": H + 3, "yn": -y}, [])
@@ -562,7 +602,7 @@ func _gym() -> void:
 	for e in [-1, 1]:
 		for fl in 2: wall(b, fl, pt.call(32 * e, 24), pt.call(32 * e, 27), ex * -e, y + fl * FH, {"mp": "wallpaint", "mbp": mb, "hp": FH, "mn": "brick" if fl == 0 else "plaster", "mbn": sh, "hn": FH, "yn": -y if fl == 0 else 0.0}, [])
 		wall(b, 1, pt.call(24 * e, 24), pt.call(32 * e, 24), f, y2, {"mp": "wallpaint", "mbp": mb, "hp": FH, "mn": "plaster", "mbn": sh, "hn": FH}, [])
-	_face(mb, "wallpaint", pt.call(-24, 27), ex, 48, -f, .1, y + 2 * FH - .5, y + H + 3, y, [], false); _face(sh, "plaster", pt.call(-24, 27), ex, 48, f, .1, y + 2 * FH, y + H + 3, y, [], false)
+	_face(mb, "wallpaint", pt.call(-24, 27), ex, 48, -f, .1, y + 2 * FH - .5, y + H + 3, y, []); _face(sh, "plaster", pt.call(-24, 27), ex, 48, f, .1, y + 2 * FH, y + H + 3, y, [])
 	sh.poly("concrete", A.call(-32.2, 24, 32.2, 38.2), y + 2 * FH); outline(b, sh, [pt.call(-32, 24), pt.call(32, 24), pt.call(32, 38), pt.call(-32, 38)], "trim", y + 2 * FH, .7, 0, .25)
 	# หลังคาโค้ง + โครงถัก
 	var n := 16; var R0 := func(k: float) -> Array: var t := k / n * 2 - 1; return [t * 25.2, y + H + 3.2 * (1 - t * t)]
@@ -625,19 +665,21 @@ const FX0 := -113.0; const FX1 := 294.0; const FZ0 := -110.0; const FZ1 := 113.0
 func _site() -> void:
 	var g := RandomNumberGenerator.new(); g.seed = 5
 	var X := Vector2(1, 0); var px0 := 212.0; var px1 := 237.0; var pz0 := -37.0; var pz1 := 13.0 # สระ 25x50
+	var M := Lib.MAPR; Lib.LM.add(Vector3(M.position.x, .13, M.position.y), Vector3(M.size.x, 0, 0), Vector3(0, 0, M.size.y), Vector3.UP, Lib.LM.gm, Lib.LM.GW, Lib.LM.GH)
+	G.flat = []; Lib.LM.res = .6; G.rect("pavers", FX0, FZ0, px0, FZ1, -.06); G.rect("pavers", px1, FZ0, FX1, FZ1, -.06)   # แผ่นรองกันรอยแยก
 	# พื้นรวม (เว้นช่องสระ)
 	for r in [[FX0, FZ0, FX1, pz0], [FX0, pz1, FX1, FZ1], [FX0, pz0, px0, pz1], [px1, pz0, FX1, pz1]]: G.rect("pavers", r[0], r[1], r[2], r[3], 0); GC.poly(PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]), 0)
-	for r in [[-4000, -4000, 4200, FZ0], [-4000, FZ1, 4200, 4000], [-4000, FZ0, FX0, FZ1], [FX1, FZ0, 4200, FZ1]]: G.rect("farground", r[0], r[1], r[2], r[3], -.03); GC.poly(PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]), 0)
+	for r in [[-1600, -1600, 1800, FZ0], [-1600, FZ1, 1800, 1600], [-1600, FZ0, FX0, FZ1], [FX1, FZ0, 1800, FZ1]]: G.rect("farground", r[0], r[1], r[2], r[3], -.03); GC.poly(PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]), 0)
 	# ----- ถนนรอบโรงเรียน -----
 	for r in [[-900, 118, 1100, 130], [-900, -128, 1100, -117], [300, -900, 311, 900], [-148, -900, -119, 900]]: G.rect("asphalt", r[0], r[1], r[2], r[3], .02 if r[0] < -800 else .01)
 	for z in [[FZ1, 118], [-117, FZ0]]: G.rect("redpave", FX0, z[0], FX1, z[1], .03)
 	for x in [[FX1, 300], [-119, FX0]]: G.rect("redpave", x[0], FZ0, x[1], FZ1, .03)
-	for i in 90: var x := -890 + i * 22.0; G.rect("lineyellow", x, 123.9, x + 6, 124.1, .035); G.rect("line", x, -122.6, x + 6, -122.4, .035)
-	for i in 80: var z := -890 + i * 22.0; G.rect("line", 305.4, z, 305.6, z + 6, .035); if absf(z - 124) > 10 and absf(z + 122) > 10: G.rect("line", -126.6, z, -126.4, z + 6, .035); G.rect("line", -140.6, z, -140.4, z + 6, .035)
+	for i in 90: var x := -890 + i * 22.0; G.rect("lineyellow", x, 123.9, x + 6, 124.1, .05); G.rect("line", x, -122.6, x + 6, -122.4, .05)
+	for i in 80: var z := -890 + i * 22.0; G.rect("line", 305.4, z, 305.6, z + 6, .05); if absf(z - 124) > 10 and absf(z + 122) > 10: G.rect("line", -126.6, z, -126.4, z + 6, .05); G.rect("line", -140.6, z, -140.4, z + 6, .05)
 	for r in [[-136, -110], [-890, -130], [136, 890]]:
 		if r[0] == -136: lawnr(-135.5, -112, -131.5, 112)
 		else: lawnr(-135.5, r[0], -131.5, r[1])
-	for s in 14: G.rect("line", -148 + s * 2.1 + .3, 112, -147 + s * 2.1 + .2, 116, .036); G.rect("line", -148 + s * 2.1 + .3, -115, -147 + s * 2.1 + .2, -111, .036)
+	for s in 14: G.rect("line", -148 + s * 2.1 + .3, 112, -147 + s * 2.1 + .2, 116, .05); G.rect("line", -148 + s * 2.1 + .3, -115, -147 + s * 2.1 + .2, -111, .05)
 	# ----- วงเวียนหน้า ทางเข้า ลานจอด -----
 	G.rect("asphalt", -108, 92, 98, 104, .02); G.rect("asphalt", -9, 86, 9, 118, .025); arcl("asphalt", Vector2(0, 76), 17, 0, TAU, 11.5, .03, 48); G.rect("asphalt", -17, 60, 17, 68, .022); G.rect("asphalt", -12, 84, 12, 94, .028)
 	G.rect("asphalt", -3.2, 104, -3.1, 104.1, .03)
@@ -650,15 +692,15 @@ func _site() -> void:
 		lawnr(minf(19 * e, 52 * e), 104.5, maxf(19 * e, 52 * e), 112); for p in [24, 33, 42]: sput("tree_big", p * e, 108, g.randf() * 6, g.randf_range(.85, 1.05))
 		lawnr(minf(54 * e, 97 * e), 107, maxf(54 * e, 97 * e), 112)
 		for k in 11: var x: float = e * (52 + k * 4.2); sput("tree_b", x, 110, g.randf() * 6, g.randf_range(.9, 1.2))
-		for k in 15: var x: float = e * (20 + k * 2.6); G.rect("line", x - .06, 99, x + .06, 104, .032)
+		for k in 15: var x: float = e * (20 + k * 2.6); G.rect("line", x - .06, 99, x + .06, 104, .045)
 		for k in [1, 2, 4, 5, 8, 11, 12]: sput(["car_white", "car_dark", "car_silver", "car_red"][(k + (e + 1)) % 4], e * (21.3 + k * 2.6), 101.4, PI if k % 3 else 0.0)
 		sput("palm_fat", 30 * e, 66, 0, .9); sput("palm_fat", 34 * e, 70, 2, 1); sput("palm_fat", 40 * e, 66, 3, .95); lawnr(minf(29 * e, 46 * e), 60, maxf(29 * e, 46 * e), 80); hedge(Vector2(29.6 * e, 61), Vector2(29.6 * e, 79), .6); sput("tree_a", 36 * e, 76, 1, .9); sput("shrub", 32 * e, 74); sput("shrub", 43 * e, 63)
 	_fence()
 	# ----- ลานวงกลมกลาง -----
 	for k in 9: arcl("stonedark" if k % 2 else "pavers", Vector2.ZERO, 37.0 - k * 3.6, 0, TAU, 3.6 if k < 8 else 8.2, .02, 72)
-	for k in 9: arcl("trim", Vector2.ZERO, 37.0 - k * 3.6, 0, TAU, .14, .03, 72)
-	for k in 24: var a := TAU * k / 24; var d := Vector2.from_angle(a); var n := d.orthogonal() * .11; G.poly("trim", PackedVector2Array([d * 9 + n, d * 37 + n, d * 37 - n, d * 9 - n]), .028)
-	G.cyl("granito", Vector3.ZERO, 8.2, .05, 56); G.cyl("gold", Vector3(0, .01, 0), 6.1, .05, 56); G.cyl("granito", Vector3(0, .02, 0), 5.9, .05, 56); G.cyl("stonedark", Vector3(0, .03, 0), 4.0, .05, 48); var em: Array = atlas.emblem; G.image("atlas", Vector3(-2.6, .09, 2.6), Vector3(2.6, .09, 2.6), Vector3(2.6, .09, -2.6), Vector3(-2.6, .09, -2.6), Rect2(em[0] / 2048.0, em[1] / 2048.0, em[2] / 2048.0, em[3] / 2048.0))
+	for k in 9: arcl("trim", Vector2.ZERO, 37.0 - k * 3.6, 0, TAU, .14, .045, 72)
+	for k in 24: var a := TAU * k / 24; var d := Vector2.from_angle(a); var n := d.orthogonal() * .11; G.poly("trim", PackedVector2Array([d * 9 + n, d * 37 + n, d * 37 - n, d * 9 - n]), .04)
+	G.cyl("granito", Vector3.ZERO, 8.2, .05, 56); G.cyl("gold", Vector3(0, .01, 0), 6.1, .05, 56); G.cyl("granito", Vector3(0, .02, 0), 5.9, .05, 56); G.cyl("stonedark", Vector3(0, .03, 0), 4.0, .05, 48); var em: Array = atlas.emblem; G.image("atlas", Vector3(-2.6, .1, 2.6), Vector3(2.6, .1, 2.6), Vector3(2.6, .1, -2.6), Vector3(-2.6, .1, -2.6), Rect2(em[0] / 2048.0, em[1] / 2048.0, em[2] / 2048.0, em[3] / 2048.0))
 	for q in 4: # แปลงสวนโค้งสี่ทิศ
 		var a0 := PI / 4 + q * PI / 2 - .42; var P := PackedVector2Array(); for k in 11: P.append(Vector2.from_angle(a0 + .84 * k / 10) * 26)
 		for k in 11: P.append(Vector2.from_angle(a0 + .84 * (10 - k) / 10) * 17.5)
@@ -689,11 +731,11 @@ func _site() -> void:
 	var fp := Vector2(97.5, 1); G.cyl("stonedark", v3(fp, 0), 3.2, .15, 8); G.cyl("granito", v3(fp, .15), 2.3, .2, 8); G.cyl("granito", v3(fp, .35), 1.3, .3, 8); G.cyl("steel", v3(fp, .6), .13, 21, 12, .06); G.ball("gold", v3(fp, 21.7), .22, 12); GC.box(v3(fp, .3), Vector3(2.4, .7, 2.4))
 	_field(); _courts(Vector4(px0, pz0, px1, pz1)); _trees(g); _city(g)
 	for r in [[103, 91, 196, 107]]: # ลานจอดรถใต้สนาม
-		G.rect("asphalt", r[0], r[1], r[2], r[3], .02); for k in 34: var x := 105 + k * 2.7; G.rect("line", x - .06, 91, x + .06, 96, .032); G.rect("line", x - .06, 102, x + .06, 107, .032)
+		G.rect("asphalt", r[0], r[1], r[2], r[3], .02); for k in 34: var x := 105 + k * 2.7; G.rect("line", x - .06, 91, x + .06, 96, .045); G.rect("line", x - .06, 102, x + .06, 107, .045)
 		for k in [0, 1, 2, 5, 6, 8, 9, 11, 13, 14, 17, 19, 20, 22, 25, 26, 29, 31]: sput(["car_white", "car_dark", "car_silver", "car_red"][(k * 7) % 4], 106.35 + k * 2.7, 93.6, PI if k % 2 else 0.0)
 		for k in 3: sput("bus", 112 + k * 4.6, 102.6, .0)
 	G.rect("asphalt", 198, 100, 290, 108, .02); G.rect("asphalt", 283, -106, 291, 108, .024)
-	var n := Node3D.new(); n.name = "Site"; mi(n, "Ground", G.mesh(mats)); var i := 0
+	var n := Node3D.new(); n.name = "Site"; G.cut_flat(); mi(n, "Ground", G.mesh(mats)); var i := 0
 	for key in S:
 		var k: String = key.split("|")[0]; mm(n, k, S[key], 160.0 if k in ["bench", "shrub", "umbrella", "lamppost"] else 0.0, true); n.get_child(-1).name = "%s_%d" % [k, i]; i += 1
 	var body := StaticBody3D.new(); body.name = "Collision"; n.add_child(body); var cs := CollisionShape3D.new(); cs.name = "Shape"; cs.shape = GC.shape(); body.add_child(cs)
@@ -725,9 +767,9 @@ func _field() -> void: # ลู่ 400 ม. 8 ลู่ + สนามฟุต�
 		P.append(c + Vector2(-36.3, e * sl)) if false else null; G.poly("rubber", P, .065)
 		G.rect("rubber", c.x - 36.3, minf(c.y + e * sl, c.y + e * 20), c.x + 36.3, maxf(c.y + e * sl, c.y + e * 20), .064)
 		G.rect("pavers", c.x + 14, c.y + e * 58 - 1.4, c.x + 23, c.y + e * 58 + 1.4, .075); for k in 2: G.rect("line", c.x - 6 + k * 12, c.y + e * 54, c.x - 5.9 + k * 12, c.y + e * 72, .075)
-	for k in 9: ring("line", c, sl, 36.5 + k * 1.22, 36.55 + k * 1.22, .078, 32)
-	G.rect("line", c.x - 46.3, c.y - .05, c.x - 36.5, c.y + .05, .08); G.rect("line", c.x + 36.5, c.y + 38, c.x + 46.3, c.y + 38.1, .08)
-	var x0 := c.x - 34; var x1 := c.x + 34; var z0 := c.y - 52.5; var z1 := c.y + 52.5; var y := .1
+	for k in 9: ring("line", c, sl, 36.5 + k * 1.22, 36.55 + k * 1.22, .09, 32)
+	G.rect("line", c.x - 46.3, c.y - .05, c.x - 36.5, c.y + .05, .1); G.rect("line", c.x + 36.5, c.y + 38, c.x + 46.3, c.y + 38.1, .1)
+	var x0 := c.x - 34; var x1 := c.x + 34; var z0 := c.y - 52.5; var z1 := c.y + 52.5; var y := .115
 	G.rect("turf_b", x0 - 1.6, z0 - 1.6, x1 + 1.6, z1 + 1.6, .085)
 	for k in 14: G.rect("turf_a" if k % 2 else "turf_b", x0, z0 + k * 7.5, x1, z0 + k * 7.5 + 7.5, .092)
 	frame("line", x0, z0, x1, z1, .12, y); G.rect("line", x0, c.y - .06, x1, c.y + .06, y); arcl("line", c, 9.15, 0, TAU, .12, y, 48); arcl("line", c, .25, 0, TAU, .25, y, 12)
@@ -810,5 +852,6 @@ func _city(g: RandomNumberGenerator) -> void: # ย่านรอบโรง�
 		elif r < .87: sput("house_b", x, z, g.randi() % 4 * PI / 2, g.randf_range(.9, 1.2)); GC.box(Vector3(x, 3, z), Vector3(9, 6, 9))
 		else:
 			var h := 12.0 if far < 90 or g.randf() < .7 else g.randf_range(24, 78); h = round(h / 3) * 3; G.box("city", Vector3(x, h / 2, z), Vector3(12, h, 12)); G.box("concrete", Vector3(x, h + .2, z), Vector3(12.4, .5, 12.4)); G.box("white", Vector3(x + 3, h + 1.2, z), Vector3(2, 2, 2)); GC.box(Vector3(x, h / 2, z), Vector3(12, h, 12))
+	Lib.LM.res = 3.0
 	for i in 64:
 		for j in 60: var x := -540 + i * 19.5; var z := -570 + j * 19.5; if maxf(absf(x - 90) - 210, absf(z) - 120) < 400: blk.call(x + g.randf_range(-3, 3), z + g.randf_range(-3, 3))

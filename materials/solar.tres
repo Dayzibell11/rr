@@ -4,6 +4,8 @@
 
 [resource]
 resource_name = "solar"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
 albedo_texture = ExtResource("1_3sygd")
 metallic = 0.3
 metallic_specular = 0.4

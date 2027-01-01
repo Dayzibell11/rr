@@ -6,7 +6,7 @@ func _initialize() -> void:
 	var pl: Node3D = m.get_node("Player"); pl.set_physics_process(false); var cam := Camera3D.new(); cam.far = 1500; root.add_child(cam); var rooms: Array = JSON.parse_string(FileAccess.get_file_as_string("res://map/rooms.json")); var env: Environment = m.get_node("WorldEnvironment").environment
 	await process_frame
 	for s in list:
-		m.get_node("UI").visible = s.has("ui"); cam.fov = s.get("fov", 72); cam.near = .06
+		m.get_node("UI").visible = s.has("ui"); cam.fov = s.get("fov", 72); cam.near = s.get("near", .1)
 		if s.has("ortho"): cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = s.ortho; env.fog_enabled = false; m.get_node("Sun").directional_shadow_max_distance = 700
 		else: cam.projection = Camera3D.PROJECTION_PERSPECTIVE; env.fog_enabled = true
 		m.get_node("Sun").directional_shadow_max_distance = s.get("sd", 90)

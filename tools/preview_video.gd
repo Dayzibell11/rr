@@ -25,7 +25,7 @@ func at(a: Array, u: float) -> Vector3:
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var si := int(a[1]); var s: Array = SHOTS[si]; var skip := int(a[2]) if a.size() > 2 else 1
 	var m: Node = load("res://main.tscn").instantiate(); root.add_child(m); var pl: Node3D = m.get_node("Player"); pl.set_physics_process(false); m.get_node("UI").visible = false
-	var cam := Camera3D.new(); cam.far = 1500; cam.near = .06; cam.fov = 68; root.add_child(cam); m.get_node("Sun").directional_shadow_max_distance = s[4]; root.msaa_3d = Viewport.MSAA_2X; root.scaling_3d_scale = 1.0
+	var cam := Camera3D.new(); cam.far = 1500; cam.near = .1; cam.fov = 68; root.add_child(cam); m.get_node("Sun").directional_shadow_max_distance = s[4]; root.msaa_3d = Viewport.MSAA_2X; root.scaling_3d_scale = 1.0
 	var cl := CanvasLayer.new(); root.add_child(cl); var l := Label.new(); l.text = s[0]; l.add_theme_font_override("font", load("res://fonts/Kanit-SemiBold.ttf")); l.add_theme_font_size_override("font_size", 40); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .7)); l.add_theme_constant_override("outline_size", 10); l.position = Vector2(48, 628); cl.add_child(l)
 	var black := ColorRect.new(); black.color = Color.BLACK; black.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(black)
 	var rp := Vector3.ZERO; var ry := 0.0
@@ -35,7 +35,7 @@ func _initialize() -> void:
 		var u := clampf(float(f) / (n - 1), 0, 1)
 		if s.size() > 5: var e := smoothstep(-.15, 1.15, u); cam.rotation = Vector3(-.1, ry + lerpf(s[6], s[7], e), 0); cam.position = rp - cam.basis.z * (.5 * e) * Vector3(1, 0, 1)
 		else: var e := smoothstep(-.3, 1.3, u); e = (e - smoothstep(-.3, 1.3, 0)) / (smoothstep(-.3, 1.3, 1) - smoothstep(-.3, 1.3, 0)); cam.position = at(s[2], e); cam.look_at(at(s[3], e))
-		cam.current = true; pl.global_position = cam.position - Vector3(0, 1.58, 0); black.color.a = clampf(maxf(1 - f / 7.0, 1 - (n - 1 - f) / 7.0), 0, 1)
+		cam.near = clampf((cam.position.y - 6.0) * .04, .1, 1.0); cam.current = true; pl.global_position = cam.position - Vector3(0, 1.58, 0); black.color.a = clampf(maxf(1 - f / 7.0, 1 - (n - 1 - f) / 7.0), 0, 1)
 		await process_frame
 		if (f < 0 and f != -1) or f % skip: continue
 		RenderingServer.force_draw(false)

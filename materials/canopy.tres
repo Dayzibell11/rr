@@ -6,6 +6,8 @@
 [resource]
 resource_name = "canopy"
 cull_mode = 2
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
 albedo_texture = ExtResource("1_din0y")
 metallic_specular = 0.4
 roughness = 0.8

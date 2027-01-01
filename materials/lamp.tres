@@ -2,6 +2,8 @@
 
 [resource]
 resource_name = "lamp"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
 metallic_specular = 0.4
 roughness = 0.5
 emission_enabled = true

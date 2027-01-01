@@ -1,7 +1,7 @@
 [gd_resource type="StandardMaterial3D" load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://tex/acrylic.webp" id="1_jluuw"]
-[ext_resource type="Texture2D" path="res://materials/_ao.res" id="2_rpgsn"]
+[ext_resource type="Texture2D" path="res://tex/light.webp" id="2_rpgsn"]
 
 [resource]
 resource_name = "plain"
@@ -11,7 +11,7 @@ albedo_texture = ExtResource("1_jluuw")
 metallic_specular = 0.4
 roughness = 0.55
 ao_enabled = true
-ao_light_affect = 0.55
+ao_light_affect = 0.25
 ao_texture = ExtResource("2_rpgsn")
 ao_on_uv2 = true
 uv1_scale = Vector3(0.5, 0.5, 0.5)
