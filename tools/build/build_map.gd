@@ -592,7 +592,7 @@ func _gym() -> void:
 	for e in [-1, 1]:
 		var w0: Vector2 = pt.call(24 * e, -38); var w1: Vector2 = pt.call(24 * e, 24); var wo := []
 		for k in 9: wo.append({"s": 4 + k * 6.3, "w": 4.2, "y0": 2.2, "y1": 5.0, "k": "win"})
-		_face(mb, "wallpaint", w0, (w1 - w0).normalized(), 62, ex * -e, .11, y + CH, y + FH + .05, y, []); wall(b, 1, w0, w1, ex * -e, y + FH, {"mp": "wallpaint", "mbp": mb, "hp": H - FH, "mn": "plaster", "mbn": sh, "hn": H - FH, "gm": mb, "gf": b.hallfar[0]}, wo)
+		_face(mb, "wallpaint", w0, (w1 - w0).normalized(), 62, ex * -e, T / 2, y + CH, y + FH, y, []); wall(b, 1, w0, w1, ex * -e, y + FH, {"mp": "wallpaint", "mbp": mb, "hp": H - FH, "mn": "plaster", "mbn": sh, "hn": H - FH, "gm": mb, "gf": b.hallfar[0]}, wo)
 		wall(b, 1, w1, pt.call(24 * e, 27), ex * -e, y + 2 * FH, {"mp": "wallpaint", "mbp": mb, "hp": H - 2 * FH, "mn": "plaster", "mbn": sh, "hn": H - 2 * FH}, [])
 		for k in 6: mb.box("steel", v3(pt.call(e * 23.7, -36 + k * 11.5), y + H / 2), Vector3(.35, H, .4), yaw_x(ex)) if k != 5 else null
 	wall(b, 0, pt.call(-24, -38), pt.call(24, -38), f, y, {"mp": "wallpaint", "mbp": mb, "hp": H + 3, "mn": "brick", "mbn": sh, "hn": H + 3, "yn": -y}, [])

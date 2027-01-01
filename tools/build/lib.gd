@@ -48,9 +48,9 @@ class LM:
 		var p := alloc(nu, nv); add(tg * a.x + bt * a.y + nn * nn.dot(P[0]), tg * s.x, bt * s.y, nn, p, nu, nv)
 		for c in C: out.append(Vector2(p.x + .5 + (c.x - a.x) / maxf(s.x, .001) * (nu - 1), p.y + .5 + (c.y - a.y) / maxf(s.y, .001) * (nv - 1)) / Vector2(W, H))
 		return out
-	static func ball(c: Vector3) -> Vector2:   # ทรงกระบอก/ทรงกลม ใช้ค่าเดียวทั้งชิ้น
+	static func ball(c: Vector3, r: float) -> Vector2:   # ทรงกระบอก/ทรงกลม ใช้ค่าเดียวทั้งชิ้น
 		if not on: return MID
-		var p := alloc(1, 1); add(c, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, p, 1, 1); return (Vector2(p) + Vector2(.5, .5)) / Vector2(W, H)
+		var p := alloc(1, 1); add(c, Vector3(r, 0, 0), Vector3.ZERO, Vector3.ZERO, p, 1, 1); return (Vector2(p) + Vector2(.5, .5)) / Vector2(W, H)
 	static func ground(q: Vector2) -> Vector2:
 		if not MAPR.has_point(q): return OPEN
 		return (Vector2(gm) + Vector2(.5, .5) + (q - MAPR.position) / MAPR.size * Vector2(GW - 1, GH - 1)) / Vector2(W, H)
@@ -122,7 +122,7 @@ class MB:
 
 	func cyl(m: String, c: Vector3, r: float, h: float, seg := 10, r2 := -1.0, cap := true) -> void:
 		if r2 < 0: r2 = r
-		var q := surf(m); var b := q.v.size(); var l := LM.ball(xf * (c + Vector3.UP * h * .6)) if r * h > .05 else LM.MID
+		var q := surf(m); var b := q.v.size(); var l := LM.ball(xf * (c + Vector3.UP * h * .5), maxf(r, r2)) if r * h > .05 else LM.MID
 		for k in seg + 1:
 			var a := TAU * k / seg; var d := Vector3(cos(a), 0, sin(a)); var nn := (xf.basis * (d + Vector3.UP * (r - r2) / maxf(h, .001))).normalized(); var tg := (xf.basis * Vector3(sin(a), 0, -cos(a))).normalized()
 			for e in 2:

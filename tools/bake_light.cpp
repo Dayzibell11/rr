@@ -122,7 +122,12 @@ int main(int ac, char **av) {
 	par(rows.size(), 32, [&](int q) {
 		const float *R = &rec[rows[q].first * 16]; int j = rows[q].second, nu = R[14], nv = R[15], px = R[12], py = R[13]; V o{R[0], R[1], R[2]}, u{R[3], R[4], R[5]}, v{R[6], R[7], R[8]}, n{R[9], R[10], R[11]}; float lu = std::sqrt(dot(u, u)), lv = std::sqrt(dot(v, v)); Rng r{(uint64_t)q * 0x9E3779B97F4A7C15ull + 88172645463325252ull}; r.f(); r.f();
 		auto at = [](int i, int c, float l) { float t = c > 1 ? i / (c - 1.f) : .5f, e = std::fmin(.05f / std::fmax(l, .01f), .4f); return std::fmin(std::fmax(t, e), 1 - e); };
-		for (int i = 0; i < nu; i++) { V p = o + u * at(i, nu, lu) + v * at(j, nv, lv) + n * .006f; E2 e; float b = gather(p, n, nu * nv > 500000 ? N * 3 / 4 : N, r, e); float *w = &A[((size_t)(py + j) * W + px + i) * 2]; if (b < .35f || dot(n, n) < .1f) { w[0] = e.s / std::fmax(1 - b, .3f); w[1] = e.l / std::fmax(1 - b, .3f); } }
+		for (int i = 0; i < nu; i++) {
+			if (dot(n, n) < .1f) { // ทรงกระบอก: เฉลี่ย 6 ทิศรอบผิว
+			float c = 0, *w = &A[((size_t)py * W + px) * 2], s = 0, l = 0; for (int k = 0; k < 6; k++) { V d{std::cos(tau * k / 6), 0, std::sin(tau * k / 6)}; E2 e; if (gather(o + d * (lu + .03f), d, N, r, e) < .35f) s += e.s, l += e.l, c++; }
+			if (c) w[0] = s / c, w[1] = l / c; continue; }
+
+			V p = o + u * at(i, nu, lu) + v * at(j, nv, lv) + n * .006f; E2 e; float b = gather(p, n, nu * nv > 500000 ? N * 3 / 4 : i == 0 || j == 0 || i == nu - 1 || j == nv - 1 ? N * 2 : N, r, e); float *w = &A[((size_t)(py + j) * W + px + i) * 2]; if (b < .35f) { w[0] = e.s / std::fmax(1 - b, .3f); w[1] = e.l / std::fmax(1 - b, .3f); } }
 	});
 	// เติมจุดที่จมในผนัง แล้วเกลี่ยสัญญาณรบกวนภายในช่องเดียวกัน
 	par(nr, 64, [&](int k) {
@@ -130,7 +135,7 @@ int main(int ac, char **av) {
 		auto P = [&](int i, int j) { return &A[((size_t)(py + j) * W + px + i) * 2]; }; vector<float> B(nu * nv * 2);
 		for (int pass = 0; pass < 8; pass++) { bool any = false; for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) { float *w = P(i, j); float a = 0, b = 0, c = 0; if (w[0] < 0) { for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { int X = i + x, Y = j + y; if (X < 0 || Y < 0 || X >= nu || Y >= nv) continue; float *z = P(X, Y); if (z[0] >= 0) a += z[0], b += z[1], c++; } any = true; } float *q = &B[(j * nu + i) * 2]; if (c > 0) q[0] = a / c, q[1] = b / c; else q[0] = w[0], q[1] = w[1]; } for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) memcpy(P(i, j), &B[(j * nu + i) * 2], 8); if (!any) break; }
 		for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) if (P(i, j)[0] < 0) P(i, j)[0] = .05f, P(i, j)[1] = 0;
-		for (int pass = 0; pass < 2; pass++) { for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) { float a = 0, b = 0, c = 0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { int X = i + x, Y = j + y; if (X < 0 || Y < 0 || X >= nu || Y >= nv) continue; float *z = P(X, Y); float g = (x ? 1 : 2) * (y ? 1 : 2); a += z[0] * g; b += z[1] * g; c += g; } float *q = &B[(j * nu + i) * 2]; q[0] = a / c; q[1] = b / c; } for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) memcpy(P(i, j), &B[(j * nu + i) * 2], 8); }
+		for (int pass = 0; pass < 2; pass++) { for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) { float a = 0, b = 0, c = 0; int kx = i > 0 && i < nu - 1, ky = j > 0 && j < nv - 1; /* ขอบไม่เกลี่ยเข้าด้านใน รอยต่อระหว่างแผ่นจึงตรงกัน */ for (int y = -ky; y <= ky; y++) for (int x = -kx; x <= kx; x++) { float *z = P(i + x, j + y); float g = (x ? 1 : 2) * (y ? 1 : 2); a += z[0] * g; b += z[1] * g; c += g; } float *q = &B[(j * nu + i) * 2]; q[0] = a / c; q[1] = b / c; } for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) memcpy(P(i, j), &B[(j * nu + i) * 2], 8); }
 	});
 	FILE *g = fopen(av[2], "wb"); fwrite(A.data(), 4, A.size(), g); fclose(g);
 	vector<int> L; for (size_t k = 0; k < I.size(); k++) if (I[k].lit) L.push_back(k); vector<float> Z(L.size() * 2);
