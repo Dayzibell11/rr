@@ -58,6 +58,15 @@ sun = bpy.data.objects["Sun"].data; sun.energy = 8; sun.angle = .012; sun.color 
 for k, v in {"terrazzo": .22, "granito": .16, "maple": .2, "woodfloor": .3, "laminate": .35, "glass": .02, "glassgreen": .03, "glassfar": .06, "water": .03}.items():
     m = bpy.data.materials.get(k); p = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None) if m else None
     if p and not p.inputs["Roughness"].is_linked: p.inputs["Roughness"].default_value = v
+if "GPU" in sys.argv:   # เลือกการ์ดจอชนิดแรกที่มี
+    bpy.ops.preferences.addon_enable(module="cycles"); P = bpy.context.preferences.addons["cycles"].preferences
+    for k in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        try: P.compute_device_type = k; P.refresh_devices()
+        except Exception: continue
+        if any(q.type == k for q in P.devices):
+            for q in P.devices: q.use = q.type == k
+            print("ใช้", k); break
+    else: print("ไม่พบการ์ดจอ ใช้ CPU แทน"); sys.argv.remove("GPU")
 sc.render.engine = "CYCLES"; c = sc.cycles; c.device = "GPU" if "GPU" in sys.argv else "CPU"; c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.adaptive_min_samples = 8; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "FAST"
 c.max_bounces = 4; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 4; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 4; c.blur_glossy = 1; c.caustics_reflective = c.caustics_refractive = False; c.use_light_tree = True; c.seed = 0
 R = sc.render; R.use_persistent_data = True; R.resolution_x = width; R.resolution_y = width * 9 // 16; R.resolution_percentage = 100; R.image_settings.file_format = "JPEG"; R.image_settings.quality = 97
@@ -69,4 +78,4 @@ for si in map(int, shots.split(",")):
         if os.path.exists(p): continue
         a = F[f]; t0 = time.time(); cam.matrix_world = C @ Matrix(((a[0], a[3], a[6], a[9]), (a[1], a[4], a[7], a[10]), (a[2], a[5], a[8], a[11]), (0, 0, 0, 1)))
         k = min(max((a[11] + 46.5) / 6, 0), 1); sc.view_settings.exposure = 1.0 + (EXPO[5] - 1.0) * k * k * (3 - 2 * k) if si == 5 else EXPO.get(si, 0)   # เดินจากโถงออกสู่แดด: ปรับรับแสงตาม
-        R.filepath = p + ".part.jpg"; bpy.ops.render.render(write_still=True); os.replace(p + ".part.jpg", p); print("ช็อต", si, "เฟรม", f, round(time.time() - t0, 1), "s", flush=True)
+        tmp = "%s.%d.part.jpg" % (p, os.getpid()); R.filepath = tmp; bpy.ops.render.render(write_still=True); os.replace(tmp, p); print("ช็อต", si, "เฟรม", f, round(time.time() - t0, 1), "s", flush=True)

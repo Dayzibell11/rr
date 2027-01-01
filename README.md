@@ -11,7 +11,7 @@
 
 **สะพานเชื่อมหลังคากระจก 6 เส้นที่ชั้น 2** เดินถึงกันได้โดยไม่ต้องลงพื้น: หอประชุม ↔ วิทยาศาสตร์ / หอสมุด ↔ อำนวยการ ↔ อาคาร 3 / อาคาร 4
 
-**[วิดีโอพาชม 52 วินาที](docs/previews/preview.mp4)** และภาพตัวอย่างใน `docs/previews/`
+**[วิดีโอพรีเรนเดอร์ด้วย Blender Cycles](docs/previews/prerender.mp4)** (52 วินาที แสงเงายิงรังสีเต็มรูปแบบ) และ **[วิดีโอภาพจริงในเกม](docs/previews/preview.mp4)** ใช้เส้นทางกล้องเดียวกัน ภาพตัวอย่างอยู่ใน `docs/previews/`
 
 ![ภาพรวม](docs/previews/all.jpg)
 
@@ -34,6 +34,16 @@
 ## เปิดใน Blender
 - `blender/school.blend` สำหรับ **Blender 5.x** (สร้างและทดสอบด้วย 5.3) แยกคอลเลกชันตามอาคารและชั้น มีกล้อง 3 ตัว เทคเจอร์ฝังในไฟล์
 - `blender/school.glb` สำหรับรุ่นเก่ากว่าหรือโปรแกรมอื่น (ต้องรองรับเทคเจอร์ WebP) มีกว่า 34,000 ชิ้น Blender นำเข้าตรง ๆ ใช้เวลานานหลายนาที ใช้ `.blend` เร็วกว่ามาก
+
+### เรนเดอร์วิดีโอเอง
+```sh
+godot --path . -s tools/preview_video.gd -- /tmp/cams.json cams          # ส่งเส้นทางกล้อง 12 ช็อต
+python tools/prerender.py /tmp/cams.json keys 0,1,2,3,4,5,6,7,8,9,10,11 8 24 1280   # เฟรมหลัก: ทุก 8 เฟรม, 24 แซมเปิล, กว้าง 1280
+python tools/prerender.py /tmp/cams.json . geom                          # รูปทรงสำหรับเติมเฟรม
+g++ -O3 -march=native -ffast-math -std=c++17 tools/prerender_fill.cpp -o prerender_fill -lembree4 -lpthread
+python tools/prerender_video.py /tmp/cams.json keys geom.bin ./prerender_fill prerender.mp4
+```
+ต้องมี `pip install bpy pillow` กับ `ffmpeg` ถ้ามีการ์ดจอให้เติม `GPU` ท้ายคำสั่งที่สอง แล้วเพิ่มความละเอียดเป็น 1920 หรือ 3840 และแซมเปิลเป็น 128 ได้ ใส่ระยะเฟรมเป็น 1 ถ้าอยากยิงรังสีทุกเฟรมโดยไม่ต้องเติม หยุดกลางคันแล้วรันซ้ำจะทำต่อจากเดิม
 
 ## แสงและเงา
 - แดดเป็นเงาจริงแบบเรียลไทม์ ส่วนแสงฟ้า แดดสะท้อน และแสงหลอดไฟในทุกห้องคำนวณด้วยการยิงรังสีแล้วอบเก็บไว้ใน `tex/light.webp` จึงได้เงานุ่มบนมือถือโดยแทบไม่กินเครื่อง

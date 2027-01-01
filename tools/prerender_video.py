@@ -10,7 +10,9 @@ for si in sel:
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(mp4))) as t:
         K = sorted(glob.glob(os.path.join(keys, "s%02d_????.jpg" % si))); W, H = Image.open(K[0]).size
         for k in K: Image.open(k).save(os.path.join(t, os.path.basename(k)[:-3] + "ppm"))
-        o = os.path.join(t, "o"); os.mkdir(o); subprocess.run([fill, geom, t, o, str(si), str(W), str(H)], check=True)
+        o = os.path.join(t, "o"); os.mkdir(o)
+        if len(K) == len(J["shots"][si]["frames"]): o = t   # ยิงรังสีครบทุกเฟรมแล้ว ไม่ต้องเติม
+        else: subprocess.run([fill, geom, t, o, str(si), str(W), str(H)], check=True)
         if ff is None: ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(J["fps"]), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4], stdin=subprocess.PIPE)
         cap = Image.new("RGBA", (W, H)); u = H / 720; ImageDraw.Draw(cap).text((48 * u, 628 * u), J["shots"][si]["name"], font=ImageFont.truetype(os.path.join(here, "fonts", "Kanit-SemiBold.ttf"), int(40 * u)), fill="white", stroke_width=int(5 * u), stroke_fill=(0, 0, 0, 200))
         n = len(J["shots"][si]["frames"])
