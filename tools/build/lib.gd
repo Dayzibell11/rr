@@ -11,6 +11,9 @@ class Surf:
 	var c := PackedColorArray()
 
 const GROUP := {"acrylic": "plain", "steel": "metal"}   # เทคเจอร์ -> วัสดุรวม
+## วัสดุแต่ละชนิดยกผิวขึ้นไม่เท่ากัน (มม.) ผิวที่สร้างไว้ระนาบเดียวกันจึงไม่กระพริบแย่งกัน เลขมากอยู่บน
+const LIFT := {"concrete": 0, "plaster": 1, "wallpaint": 2, "brick": 4, "stone": 5, "ceilplain": 1, "ceiltile": 4, "dado": 6, "trim": 9, "skirt": 11, "stonedark": 3, "granito": 11, "terrazzo": 13, "woodfloor": 15, "carpet": 17, "redcarpet": 19, "wcfloor": 17, "walltile": 8, "pooltile": 13, "roofnavy": 2, "rooforange": 3, "metalroof": 1, "darkwood": 12, "laminate": 6, "alu": 13, "steel": 7,
+	"white": 1, "grey": 3, "dark": 5, "red": 7, "blue": 9, "green": 11, "yellow": 13, "orange": 15, "gold": 17, "pink": 19, "atlas": 21, "screen": 21, "books": 2, "lamp": 4}
 const MAPR := Rect2(-125, -125, 440, 255)   # บริเวณที่พื้นภายนอกใช้แผ่นแสงร่วมกัน
 
 ## แผ่นแสงอบ (tex/light.webp): ทุกระนาบได้ช่องของตัวเอง แล้ว tools/bake_light.cpp ยิงรังสีคำนวณค่าให้
@@ -72,7 +75,7 @@ class MB:
 		var b := q.v.size()
 		nn = (xf.basis * nn).normalized()
 		tg = (xf.basis * tg).normalized()
-		var w := p.map(func(a): return xf * (a as Vector3)); var l := LM.plane(w, nn, tg)
+		var up: Vector3 = nn * LIFT.get(m, 0) * .001; var w := p.map(func(a): return xf * (a as Vector3) + up); var l := LM.plane(w, nn, tg)
 		for k in p.size():
 			q.v.append(w[k]); q.n.append(nn); q.uv.append(uvs[k]); q.uv2.append(l[k])
 			q.t.append_array([tg.x, tg.y, tg.z, 1.0])
@@ -157,9 +160,9 @@ class MB:
 		var idx := Geometry2D.triangulate_polygon(pts)
 		var q := surf(m); var b := q.v.size()
 		var nn := (xf.basis * (Vector3.UP if up else Vector3.DOWN)).normalized(); var tg := (xf.basis * Vector3(cos(uvrot), 0, -sin(uvrot))).normalized()
-		var w := Array(pts).map(func(a): return xf * Vector3(a.x, y, a.y)); var l: Array = Array(pts).map(LM.ground) if ground else LM.plane(w, nn, tg)
+		var lift: Vector3 = Vector3.ZERO if ground else nn * LIFT.get(m, 0) * .001; var w := Array(pts).map(func(a): return xf * Vector3(a.x, y, a.y) + lift); var l: Array = Array(pts).map(LM.ground) if ground else LM.plane(w, nn, tg)
 		for k in pts.size():
-			var p := pts[k]; q.v.append(xf * Vector3(p.x, y, p.y)); q.n.append(nn); q.uv.append(p.rotated(uvrot))
+			var p := pts[k]; q.v.append(w[k]); q.n.append(nn); q.uv.append(p.rotated(uvrot))
 			q.uv2.append(l[k]); q.t.append_array([tg.x, tg.y, tg.z, 1.0])
 		for k in range(0, idx.size(), 3):
 			var A := pts[idx[k]]; var B := pts[idx[k + 1]]; var C := pts[idx[k + 2]]

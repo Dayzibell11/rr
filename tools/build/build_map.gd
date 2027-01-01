@@ -78,6 +78,7 @@ func _dump_inst(m: Mesh, ts: Array, lit: bool) -> void:
 func _dump_end() -> void:
 	D.store_32(3); D.store_32(Lib.LM.rec.size() / 16); D.store_buffer(Lib.LM.rec.to_byte_array()); D.store_32(4); D.store_32(dmats.size())
 	for m in dmats: D.store_float(m[1]); D.store_32(m[2])
+	if "names" in OS.get_cmdline_user_args(): print(dmats.map(func(m): return m[0]))
 	D.store_32(0); D.close(); print("  แสงอบ: ", Lib.LM.rec.size() / 16, " ระนาบ สูง ", Lib.LM.ny, " พิกเซล  ของ ", inst_i, " ชิ้น")
 
 # ================= ผนัง =================
@@ -564,7 +565,7 @@ func _gym() -> void:
 	row(b, 0, pt.call(-24, 24), -f, -ex, 8, [{"w": 14.0, "k": "martial", "n": "ห้องยูโด"}, {"w": 12.0, "k": "locker", "n": "ล็อกเกอร์ชาย"}, {"w": 10.0, "k": "shower", "n": "ห้องอาบน้ำชาย"}, {"w": 12.0, "k": "sportstore", "n": "ห้องอุปกรณ์กีฬา"}, {"w": 14.0, "k": "store", "n": "ห้องเก็บเวที"}], {"ends": [{"ext": true, "blind": false}, {"ext": true}], "ext": "brick"})
 	row(b, 0, pt.call(24, 24), -f, ex, 8, [{"w": 14.0, "k": "fit", "n": "ห้องเวทเทรนนิ่ง"}, {"w": 12.0, "k": "locker", "n": "ล็อกเกอร์หญิง"}, {"w": 10.0, "k": "shower", "n": "ห้องอาบน้ำหญิง"}, {"w": 12.0, "k": "nurse", "n": "ห้องปฐมพยาบาล"}, {"w": 14.0, "k": "locker", "n": "ห้องแต่งตัวนักแสดง"}], {"ends": [{"ext": true, "blind": false}, {"ext": true}], "ext": "brick"})
 	for e in [-1, 1]:
-		var q := PackedVector2Array([pt.call(24 * e, -38), pt.call(32.2 * e, -38), pt.call(32.2 * e, 24), pt.call(24 * e, 24)]); sh.poly("concrete", q, y + FH); outline(b, sh, [q[0], q[1], q[2], q[3]], "trim", y + FH, .6, 0, .2)
+		var q := PackedVector2Array([pt.call(24 * e, -38), pt.call(32.2 * e, -38), pt.call(32.2 * e, 24), pt.call(24 * e, 24)]); sh.poly("concrete", q, y + FH); outline(b, sh, [q[0], q[1], q[2], q[3]], "trim", y + FH, .6, 0, .16)
 	# สนาม
 	var A := func(x0: float, z0: float, x1: float, z1: float) -> PackedVector2Array: return PackedVector2Array([pt.call(x0, z0), pt.call(x1, z0), pt.call(x1, z1), pt.call(x0, z1)])
 	mb.poly("maple", A.call(-24, -38, 24, 27), y); mb.poly("granito", A.call(-32, 24, -24, 27), y); mb.poly("granito", A.call(24, 24, 32, 27), y); col.poly(A.call(-32, 24, 32, 27), y); col.poly(A.call(-24, -38, 24, 24), y)

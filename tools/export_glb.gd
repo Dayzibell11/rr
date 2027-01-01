@@ -89,7 +89,7 @@ func text_mesh(c: Label3D) -> int:
 
 func walk(src: Node, dst: int) -> void:
 	for c in src.get_children():
-		if c is CollisionObject3D or c is Light3D or c.name == "Far": continue
+		if c is CollisionObject3D or c is Light3D or c.name in ["Far", "HallFar"]: continue
 		if c is MultiMeshInstance3D:
 			var mm: MultiMesh = c.multimesh; var nm: String = mm.mesh.resource_path.get_file().get_basename() if mm.mesh.resource_path.begins_with("res://props") else String(c.name); var me := mesh(mm.mesh, null, nm)
 			if me < 0: continue
