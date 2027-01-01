@@ -42,4 +42,6 @@ godot --path . -s tools/export_glb.gd && python tools/make_blend.py             
 อย่าใส่ `--headless` ตอนสร้างแผนที่หรือส่งออก เพราะโหมดนั้นไม่เก็บตำแหน่งเฟอร์นิเจอร์
 
 ## ที่มา
-เทคเจอร์ ป้าย และโปสเตอร์ทั้งหมดสร้างขึ้นเองด้วย `tools/gen_textures.py` และ `tools/atlas.html` ฟอนต์ Kanit และ Sarabun ใช้สัญญาอนุญาต OFL (`fonts/OFL-LICENSE`)
+- ผนัง หลังคา พื้นไม้ หญ้า ลู่วิ่ง ถนน อิฐ ฯลฯ 20 แบบ มาจากภาพถ่ายของ [Poly Haven](https://polyhaven.com/textures) สัญญาอนุญาต CC0 ปรับสีด้วย `tools/photo_textures.py` (ชื่อต้นฉบับอยู่ในไฟล์นั้น)
+- หินขัด ฝ้า กระเบื้อง ใบไม้ และลายอื่น ๆ สร้างเองด้วย `tools/gen_textures.py` ป้ายและโปสเตอร์ภาษาไทยสร้างจาก `tools/atlas.html`
+- ฟอนต์ Kanit และ Sarabun สัญญาอนุญาต OFL (`fonts/OFL-LICENSE`)
