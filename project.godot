@@ -28,3 +28,7 @@ occlusion_culling/use_occlusion_culling=false
 
 [debug]
 gdscript/warnings/inference_on_variant=0
+
+[editor]
+
+import/use_multiple_threads=false
