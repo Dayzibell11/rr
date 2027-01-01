@@ -11,6 +11,8 @@ const BASE := 0.15
 const T := 0.2       # ความหนาผนัง
 const NEAR := 38.0   # ระยะแสดงห้องภายใน
 const NEAR_ITEM := 24.0
+const LC := 3.2      # ความกว้างทางเดินในอาคารที่ต่อไปยังสะพานเชื่อม
+const LINK := 1      # ชั้นที่มีสะพานเชื่อม (1 = ชั้น 2)
 
 var mats := {}; var props := {}; var atlas := {}; var R: Rooms
 var index := []      # รายชื่อห้องสำหรับเมนูวาร์ป
@@ -264,7 +266,7 @@ func wing(b: Bld, pts: Array, out_sign: float, plan: Array, roof: String, arch: 
 			var s := 0.0
 			for bay in plan[fl].rows[i] + [{"w": 0}]:
 				sh.box("trim" if fl else "stone", v3(o + d * s + n * .05, y + FH / 2), Vector3(.42, FH, .42), yaw_x(d)); col.box(v3(o + d * s + n * .05, y + FH / 2), Vector3(.42, FH, .42), yaw_x(d)); s += bay.w
-			if fl > 0 and i != 1: # ราวปลายระเบียง
+			if fl > 0 and i != 1 and not (i == 2 and fl == LINK and b.no in [3, 4]): # ราวปลายระเบียง (ช่องสะพานเชื่อมเปิดไว้)
 				var e := o if i == 0 else o + d * l; sh.box("plaster", v3(e + n * cw / 2, y + .5), Vector3(cw, 1.0, .12), yaw_x(n)); col.box(v3(e + n * cw / 2, y + .55), Vector3(cw, 1.1, .12), yaw_x(n))
 	# ดาดฟ้า + หลังคา
 	var top := b.y0 + nfl * FH; var c8 := 1 / cos(PI / 8); var b1 := ((ns[0] + ns[1]) as Vector2).normalized(); var b2 := ((ns[1] + ns[2]) as Vector2).normalized(); var poly := [pts[0], pts[1], pts[2], pts[3], pts[3] + ns[2] * dp, pts[2] + b2 * dp * c8, pts[1] + b1 * dp * c8, pts[0] + ns[0] * dp]
@@ -277,8 +279,73 @@ func shell_item(b: Bld, k: String, p: Vector2, y: float, f: Vector2, fl := -1, s
 	var t := Transform3D(Basis(Vector3.UP, yaw_of(f)).scaled(Vector3.ONE * sc), v3(p, y)); var key := maxi(fl, 0) if fl >= 0 else b.floors - 1; b.items[key].get_or_add(k, []).append(t)
 	var c: Vector3 = props[k].col; if fl >= 0 and c != Vector3.ZERO: b.col[key].box(v3(p, y + c.y / 2), c, yaw_of(f))
 
+# ================= สะพานเชื่อม =================
+## ทางเดินรูปตัว L ในอาคารโถง จากโถงกลางไปประตูสะพานที่มุมหน้าสองฝั่ง
+func _link_hall(b: Bld, pt: Callable, ex: Vector2, f: Vector2, hw: float, hd: float, y: float, to: Array) -> void:
+	var fl := LINK; var mb: MB = b.hall[fl]; var sh := b.shell; var col: Lib.Col = b.col[fl]; var w := {"mp": "wallpaint", "mbp": mb, "hp": CH, "mn": "plaster", "mbn": sh, "hn": FH, "skirt": 1}
+	for z in [[-hw, 9, hw, 9 + LC], [-hw, 9 + LC, -hw + LC, hd], [hw - LC, 9 + LC, hw, hd]]:
+		var q := PackedVector2Array([pt.call(z[0], z[1]), pt.call(z[2], z[1]), pt.call(z[2], z[3]), pt.call(z[0], z[3])]); mb.poly("granito", q, y); col.poly(q, y); mb.poly("ceilplain", q, y + CH, false)
+	for k in 7: b.items[fl].get_or_add("lamp", []).append(Transform3D(Basis(Vector3.UP, yaw_x(ex)), v3(pt.call((k - 3) * (hw - LC / 2) / 3.0, 9 + LC / 2), y + CH)))
+	for i in 2:
+		var e: float = [-1, 1][i]
+		wall(b, fl, pt.call(9 * e, 9), pt.call(hw * e, 9), f, y, {"mp": "wallpaint", "mbp": mb, "hp": CH, "mn": "wallpaint", "mbn": sh, "hn": CH, "skirt": 1}, [])
+		var wo := []; for k in 4: wo.append({"s": (k + .5) * (hd - 9) / 4, "w": 2.1, "y0": .9, "y1": 2.75, "k": "win"})
+		wall(b, fl, pt.call(hw * e, 9), pt.call(hw * e, hd), -ex * e, y, w, wo)
+		for z in wo: sh.box("trim", v3(pt.call((hw + .3) * e, 9 + z.s), y + 2.86), Vector3(2.4, .07, .45), yaw_x(f)); sh.box("trim", v3(pt.call((hw + .14) * e, 9 + z.s), y + .86), Vector3(2.3, .08, .12), yaw_x(f))
+		wall(b, fl, pt.call(hw * e, hd), pt.call((hw - LC) * e, hd), -f, y, w, [{"s": LC / 2, "w": 2.2, "y0": 0.0, "y1": 2.5, "k": "glassdoor"}])
+		sh.box("trim", v3(pt.call((hw + .14) * e, (9 + hd) / 2), y + FH - .16), Vector3(hd - 8.5, .32, .42), yaw_x(f)); sh.box("trim", v3(pt.call((hw - LC / 2) * e, hd + .14), y + FH - .16), Vector3(LC + .5, .32, .42), yaw_x(ex)); sh.box("trim", v3(pt.call(hw * e, hd + .12), y + FH / 2), Vector3(.45, FH, .3), yaw_x(ex))
+		var c: Vector2 = pt.call((hw - LC / 2) * e, hd); sh.box("fab_navy", v3(c - f * .115, y + 2.83), Vector3(2.6, .36, .03), yaw_x(ex)); label(b, fl, "สะพานเชื่อม → " + to[i], v3(c - f * .135, y + 2.83), -f, 22)
+		var c2: Vector2 = pt.call(9.05 * e, 9); sh.box("fab_navy", v3(c2 + ex * e * 1.6 + f * .115, y + 2.6), Vector3(2.6, .36, .03), yaw_x(ex)); label(b, fl, ("← " if e > 0 else "") + "ไป" + to[i] + (" →" if e < 0 else ""), v3(c2 + ex * e * 1.6 + f * .135, y + 2.6), f, 22)
+		for k in 2: b.items[fl].get_or_add("lamp", []).append(Transform3D(Basis(Vector3.UP, yaw_x(f)), v3(pt.call((hw - LC / 2) * e, 9 + LC + 2.5 + k * 5), y + CH)))
+		b.hall_lights.append(pt.call((hw - LC) * e, 9 + LC))
+		for z in [["bb_a" if e < 0 else "bb_c", pt.call(15 * e, 9), f, 3.6, .9], ["bb_b" if e < 0 else "bb_d", pt.call(20.5 * e, 9), f, 3.6, .9], ["read", pt.call((hw - LC) * e, 9 + LC + 2.4), ex * e, 1.1, 1.1], ["sport", pt.call((hw - LC) * e, 9 + LC + 4.2), ex * e, 1.1, 1.1]]:
+			var g: Vector2 = z[1] + z[2] * .125; mb.box("darkwood", v3(g - z[2] * .01, y + 1.65), Vector3(z[3] + .1, z[4] + .1, .03), yaw_x(z[2].orthogonal())); img(mb, z[0], v3(g, y + 1.65), z[2], z[3], z[4])
+
+## สะพานหลังคากระจก: p = แนวกึ่งกลาง, พื้นสูง y, กว้าง w  (ใต้สะพานเป็นทางเดินมีหลังคา)
+func bridge(p: Array, y: float, w := 2.7) -> void:
+	var L := []; var Rr := []; var h := w / 2; var rl := []; var rr := []
+	for i in p.size():
+		var d0: Vector2 = (p[i] - p[maxi(i - 1, 0)]).normalized(); var d1: Vector2 = (p[mini(i + 1, p.size() - 1)] - p[i]).normalized()
+		if i == 0: d0 = d1
+		if i == p.size() - 1: d1 = d0
+		var n := (d0 + d1).normalized().orthogonal(); var m := 1.0 / maxf(.3, n.dot(d0.orthogonal())); L.append(p[i] + n * h * m); Rr.append(p[i] - n * h * m); rl.append(p[i] + n * (h + .3) * m); rr.append(p[i] - n * (h + .3) * m)
+	var run := 0.0
+	for i in p.size() - 1:
+		var q := PackedVector2Array([L[i], L[i + 1], Rr[i + 1], Rr[i]]); var l: float = p[i].distance_to(p[i + 1]); var d: Vector2 = (p[i + 1] - p[i]) / l; var n := d.orthogonal()
+		G.poly("pavers", q, y); G.poly("trim", q, y - .34, false); GC.poly(q, y); GC.poly(q, y - .34); G.poly("redpave", q, .05)
+		for s in [[L, rl, 1.0], [Rr, rr, -1.0]]:
+			var a: Vector2 = s[0][i]; var e: Vector2 = s[0][i + 1]; var m := (a + e) / 2; var sl := a.distance_to(e)
+			G.box("trim", v3(m + n * .06 * s[2], y - .14), Vector3(sl + .05, .44, .14), yaw_x(d)); G.box("glassgreen", v3(m, y + .58), Vector3(sl, .9, .02), yaw_x(d)); G.box("steel", v3(m, y + 1.08), Vector3(sl + .03, .06, .07), yaw_x(d)); GC.box(v3(m, y + .6), Vector3(sl + .05, 1.2, .1), yaw_x(d))
+			G.quadn("glassgreen", v3(s[1][i], y + 2.72), v3(s[1][i + 1], y + 2.72), v3(p[i + 1], y + 3.3), v3(p[i], y + 3.3), Vector3.UP); G.bar("alu", v3(a, y + 2.74), v3(e, y + 2.74), .13)
+		G.bar("alu", v3(p[i], y + 3.3), v3(p[i + 1], y + 3.3), .12); G.box("lamp", v3((p[i] + p[i + 1]) / 2, y + 3.2), Vector3(l - .6, .04, .09), yaw_x(d))
+		var k := maxi(1, int(round(l / 2.2)))
+		for j in k + 1:
+			if j == k and i < p.size() - 2: continue
+			var t := float(j) / k; var c: Vector2 = p[i].lerp(p[i + 1], t)
+			for s in [[L, rl], [Rr, rr]]:
+				var a: Vector2 = s[0][i].lerp(s[0][i + 1], t); var o: Vector2 = s[1][i].lerp(s[1][i + 1], t); G.bar("alu", v3(o, y + 2.72), v3(c, y + 3.3), .07)
+				if j % 2 == 0 or j == k: G.cyl("alu", v3(a, y), .05, 2.72, 8)
+		# เสารับสะพาน
+		var g := maxi(1, int(round(l / 6.5)))
+		for j in range(1, g):
+			for s in [L, Rr]: var c: Vector2 = s[i].lerp(s[i + 1], float(j) / g); var z := c.lerp(p[i].lerp(p[i + 1], float(j) / g), .12); G.cyl("trim", v3(z, 0), .2, y - .34, 14); GC.box(v3(z, 1.9), Vector3(.34, 3.8, .34), yaw_x(d))
+		run += l
+
+## ลานพักกระจกปลายอาคารอำนวยการ เชื่อมสะพานสองเส้นเข้ากับทางเดินในอาคาร (e = ฝั่ง -1/1)
+func bridge_hub(e: float, y: float) -> void:
+	var x0 := 27.1; var x1 := 31.5; var z0 := 47.7; var z1 := 52.3; var q := PackedVector2Array([Vector2(x0 * e, z0), Vector2(x1 * e, z0), Vector2(x1 * e, z1), Vector2(x0 * e, z1)]); var bx := 29.3; var h := 1.35
+	G.poly("pavers", q, y); G.poly("trim", q, y - .34, false); GC.poly(q, y); GC.poly(q, y - .34); G.poly("redpave", q, .05)
+	for s in [[Vector2(x0, z0), Vector2(bx - h, z0)], [Vector2(bx + h, z0), Vector2(x1, z0)], [Vector2(x1, z0), Vector2(x1, z1)], [Vector2(x1, z1), Vector2(bx + h, z1)], [Vector2(bx - h, z1), Vector2(x0, z1)]]:
+		var a := Vector2(s[0].x * e, s[0].y); var b := Vector2(s[1].x * e, s[1].y); var l := a.distance_to(b); var d := (b - a) / l; var m := (a + b) / 2
+		G.box("glassgreen", v3(m, y + .58), Vector3(l, .9, .02), yaw_x(d)); G.box("steel", v3(m, y + 1.08), Vector3(l + .03, .06, .07), yaw_x(d)); GC.box(v3(m, y + .6), Vector3(l + .05, 1.2, .1), yaw_x(d))
+	for s in [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1]]: var a := Vector2(s[0] * e, s[1]); var b := Vector2(s[2] * e, s[3]); var d := (b - a).normalized(); G.box("trim", v3((a + b) / 2, y - .17), Vector3(a.distance_to(b) + .1, .5, .14), yaw_x(d)); G.bar("alu", v3(a, y + 3.36), v3(b, y + 3.36), .14)
+	G.quadn("glassgreen", v3(Vector2(x0 * e, z0 - .3), y + 3.45), v3(Vector2((x1 + .3) * e, z0 - .3), y + 3.45), v3(Vector2((x1 + .3) * e, z1 + .3), y + 3.45), v3(Vector2(x0 * e, z1 + .3), y + 3.45), Vector3.UP)
+	for k in 5: var z := lerpf(z0, z1, k / 4.0); G.bar("alu", Vector3(x0 * e, y + 3.4, z), Vector3(x1 * e, y + 3.4, z), .07)
+	for z in [z0, z1]: G.cyl("trim", Vector3(x1 * e, 0, z), .22, y - .34, 14); GC.box(Vector3(x1 * e, 1.9, z), Vector3(.38, 3.8, .38)); G.cyl("alu", Vector3(x1 * e, y, z), .06, 3.4, 8); G.cyl("alu", Vector3((x0 + .1) * e, y, z), .06, 3.4, 8)
+	G.box("lamp", Vector3(bx * e, y + 3.33, 50), Vector3(2.4, .04, .12))
+
 # ================= อาคารโถงกลาง (atrium) =================
-func block(b: Bld, c: Vector2, f: Vector2, W: float, D: float, plan: Array, big: bool) -> void:
+func block(b: Bld, c: Vector2, f: Vector2, W: float, D: float, plan: Array, big: bool, to: Array) -> void:
 	var ex := Vector2(f.y, -f.x); var pt := func(x: float, z: float) -> Vector2: return c + ex * x + f * z
 	var sh := b.shell; var hw := W / 2; var hd := D / 2; var rw := hw - 5.5
 	for k in 4: b.hall_lights.append(pt.call([-7.5, 0, 7.5, 0][k], [0, -7.5, 0, 7.5][k]))
@@ -287,7 +354,8 @@ func block(b: Bld, c: Vector2, f: Vector2, W: float, D: float, plan: Array, big:
 		row(b, fl, pt.call(-hw, -9), ex, -f, hd - 9, [{"w": rw, "k": N[0][0], "n": N[0][1], "doors": [[rw - 1.6, 1.7]]}, {"w": 5.0, "k": "stair"}, {"w": 3.0, "k": "wcm", "n": "ห้องน้ำชาย"}, {"w": 3.0, "k": "wcf", "n": "ห้องน้ำหญิง"}, {"w": rw, "k": N[1][0], "n": N[1][1], "doors": [[1.6, 1.7]]}], {"ends": ends, "arch": true})
 		var fm := {"w": 11.0, "k": N[6][0], "n": N[6][1]}
 		if fl == 0: fm["open"] = true; fm["front"] = true
-		row(b, fl, pt.call(-hw, 9), ex, f, hd - 9, [{"w": rw, "k": N[2][0], "n": N[2][1], "doors": [[rw - 1.6, 1.7]]}, fm, {"w": rw, "k": N[3][0], "n": N[3][1], "doors": [[1.6, 1.7]]}], {"ends": ends, "arch": true})
+		var lc := LC if fl == LINK else 0.0; if fl == LINK: ends = [{"mb": mb}, {"mb": mb}]; _link_hall(b, pt, ex, f, hw, hd, y, to)
+		row(b, fl, pt.call(-hw + lc, 9 + lc), ex, f, hd - 9 - lc, [{"w": rw - lc, "k": N[2][0], "n": N[2][1], "doors": [[rw - lc - 1.6, 1.7]]}, fm, {"w": rw - lc, "k": N[3][0], "n": N[3][1], "doors": [[1.6, 1.7]]}], {"ends": ends, "arch": true})
 		row(b, fl, pt.call(-9, -9), f, -ex, hw - 9, [{"w": 18.0, "k": N[4][0], "n": N[4][1]}], {"arch": true}); row(b, fl, pt.call(9, -9), f, ex, hw - 9, [{"w": 18.0, "k": N[5][0], "n": N[5][1]}], {"arch": true})
 		for z in [[-9, -9, 9, -6], [-9, 6, 9, 9], [-9, -6, -6, 6], [6, -6, 9, 6]] + ([[-6, -6, 6, 6]] if fl == 0 else []):
 			var q := PackedVector2Array([pt.call(z[0], z[1]), pt.call(z[2], z[1]), pt.call(z[2], z[3]), pt.call(z[0], z[3])]); mb.poly("granito", q, y); col.poly(q, y)
@@ -412,15 +480,15 @@ func _academic() -> void:
 		[["assembly", "หอประชุมเล็ก 1"], ["assembly", "หอประชุมเล็ก 2"], ["museum", "หอเกียรติยศ"], ["office", "ทะเบียน-วัดผล"], ["canteen", "โรงอาหาร 2"], ["lounge", "โถงกิจกรรม"], ["lobby", "โถงต้อนรับ"]],
 		[["av", "ห้องบรรยาย 1"], ["av", "ห้องบรรยาย 2"], ["meeting", "ห้องประชุมใหญ่"], ["buddha", "ห้องจริยธรรม"], ["library", "ห้องสืบค้น"], ["lounge", "Co-Working Space"], ["meeting", "ห้องรับรอง"]],
 		[["av", "ห้องบรรยาย 3"], ["av", "ห้องบรรยาย 4"], ["com", "คอมพิวเตอร์ 3"], ["com", "คอมพิวเตอร์ 4"], ["robot", "Maker Space"], ["art", "แกลเลอรีศิลปะ"], ["teacher", "ห้องวิชาการ"]],
-		[["music", "ห้องวงโยธวาทิต"], ["music", "ห้องขับร้องประสานเสียง"], ["dance", "ห้องนาฏศิลป์ใหญ่"], ["dance", "ห้องการแสดง"], ["thaimusic", "วงปี่พาทย์"], ["studio", "สตูดิโอใหญ่"], ["lounge", "ระเบียงพักผ่อน"]]], true); save_bld(b)
+		[["music", "ห้องวงโยธวาทิต"], ["music", "ห้องขับร้องประสานเสียง"], ["dance", "ห้องนาฏศิลป์ใหญ่"], ["dance", "ห้องการแสดง"], ["thaimusic", "วงปี่พาทย์"], ["studio", "สตูดิโอใหญ่"], ["lounge", "ระเบียงพักผ่อน"]]], true, ["อาคารวิทยาศาสตร์", "อาคารหอสมุด"]); save_bld(b)
 	b = Bld.new("Science", "อาคารวิทยาศาสตร์", 6, 4); var pl := [[["canteen", "โรงอาหาร โซน A"], ["canteen", "โรงอาหาร โซน B"], ["canteen", "โรงอาหาร โซน C"], ["canteen", "โรงอาหาร โซน D"], ["canteen", "โรงอาหารกลาง"], ["coop", "มินิมาร์ท"], ["lobby", "โถงอาคารวิทย์"]]]
 	for z in [["chem", "เคมี"], ["phys", "ฟิสิกส์"], ["bio", "ชีววิทยา"]]: var l := []; (func(): for i in 6: l.append([z[0], "ปฏิบัติการ%s %d" % [z[1], i + 1]])).call(); l.append(["teacher", "ห้องเตรียม%s" % z[1]]); pl.append(l)
-	block(b, Vector2(-69, 0), Vector2(1, 0), 44, 46, pl, false); save_bld(b)
+	block(b, Vector2(-69, 0), Vector2(1, 0), 44, 46, pl, false, ["อาคารอำนวยการ", "อาคารหอประชุม"]); save_bld(b)
 	b = Bld.new("Library", "อาคารหอสมุด", 7, 4); block(b, Vector2(69, 0), Vector2(-1, 0), 44, 46, [
 		[["library", "หอสมุดกลาง โซน 1"], ["library", "หอสมุดกลาง โซน 2"], ["library", "หนังสือต่างประเทศ"], ["library", "วารสาร"], ["lounge", "คาเฟ่หนังสือ"], ["library", "มุมเยาวชน"], ["lobby", "โถงหอสมุด"]],
 		[["library", "หนังสืออ้างอิง"], ["library", "ห้องอ่านเงียบ"], ["meeting", "ห้องติวกลุ่ม 1"], ["meeting", "ห้องติวกลุ่ม 2"], ["com", "E-Library"], ["av", "ห้องฉายภาพยนตร์"], ["lounge", "มุมพักผ่อน"]],
 		[["com", "คอมพิวเตอร์ 5"], ["com", "คอมพิวเตอร์ 6"], ["robot", "AI Lab"], ["robot", "IoT Lab"], ["com", "ศูนย์ ICT"], ["lang", "ศูนย์ภาษา"], ["office", "ห้องผู้ดูแลระบบ"]],
-		[["art", "ห้องจิตรกรรม"], ["art", "ห้องประติมากรรม"], ["home", "ห้องอาหาร-ขนม"], ["home", "ห้องตัดเย็บ"], ["lecture", "ห้องสัมมนา"], ["lounge", "ลานสร้างสรรค์"], ["teacher", "ห้องพักครูศิลป์"]]], false); save_bld(b)
+		[["art", "ห้องจิตรกรรม"], ["art", "ห้องประติมากรรม"], ["home", "ห้องอาหาร-ขนม"], ["home", "ห้องตัดเย็บ"], ["lecture", "ห้องสัมมนา"], ["lounge", "ลานสร้างสรรค์"], ["teacher", "ห้องพักครูศิลป์"]]], false, ["อาคารหอประชุม", "อาคารอำนวยการ"]); save_bld(b)
 	_admin()
 
 func _admin() -> void:
@@ -434,7 +502,9 @@ func _admin() -> void:
 		row(b, fl, c + Vector2(-27, 1.6), X, Z, 7.4, [mk.call(0), mk.call(1), {"w": 4.5, "k": "wcm", "n": "ห้องน้ำชาย"}, cf, {"w": 4.5, "k": "wcf", "n": "ห้องน้ำหญิง"}, mk.call(2), mk.call(3)], {"ends": en, "arch": true})
 		row(b, fl, c + Vector2(-27, -1.6), X, -Z, 7.4, [mk.call(4), mk.call(5), {"w": 4.5, "k": "stair"}, cb, {"w": 4.5, "k": "stair"}, mk.call(6), mk.call(7)], {"ends": en, "arch": true})
 		var q := PackedVector2Array([c + Vector2(-27, -1.6), c + Vector2(27, -1.6), c + Vector2(27, 1.6), c + Vector2(-27, 1.6)]); ceil_floor(null, b.hall[fl], q, y, "granito", "ceilplain", b.col[fl])
-		for e in [-1, 1]: wall(b, fl, c + Vector2(27 * e, -1.6), c + Vector2(27 * e, 1.6), X * -e, y, {"mp": "wallpaint", "mbp": b.hall[fl], "hp": CH, "mn": "stone" if fl == 0 else "plaster", "mbn": sh, "hn": FH, "yn": -b.y0 if fl == 0 else 0.0}, [{"s": 1.6, "w": 1.8, "y0": .9, "y1": 2.7, "k": "win"}])
+		for e in [-1, 1]: wall(b, fl, c + Vector2(27 * e, -1.6), c + Vector2(27 * e, 1.6), X * -e, y, {"mp": "wallpaint", "mbp": b.hall[fl], "hp": CH, "mn": "stone" if fl == 0 else "plaster", "mbn": sh, "hn": FH, "yn": -b.y0 if fl == 0 else 0.0}, [{"s": 1.6, "w": 2.2, "y0": 0.0, "y1": 2.5, "k": "glassdoor"} if fl == LINK else {"s": 1.6, "w": 1.8, "y0": .9, "y1": 2.7, "k": "win"}])
+		if fl == LINK:
+			for e in [-1, 1]: sh.box("fab_navy", v3(c + Vector2(26.885 * e, 0), y + 2.86), Vector3(3.1, .44, .03), yaw_x(Z)); label(b, fl, "สะพานเชื่อม → %s / %s" % (["วิทยาศาสตร์", "อาคาร 3"] if e < 0 else ["หอสมุด", "อาคาร 4"]), v3(c + Vector2(26.865 * e, 0), y + 2.86), X * -e, 22, .0019)
 		for i in 9: b.items[fl].get_or_add("lamp", []).append(Transform3D(Basis.IDENTITY, v3(c + Vector2(-24 + i * 6, 0), y + CH)))
 	var top := b.y0 + 3 * FH; var o := [c + Vector2(-27, -9), c + Vector2(27, -9), c + Vector2(27, 9), c + Vector2(-27, 9)]; sh.poly("concrete", PackedVector2Array(o), top); outline(b, sh, o, "trim", top, .8, 0, .22)
 	for k in [-1, 0, 1]: var up := 2.0 if k == 0 else .9; sh.box("plaster", v3(c + Vector2(k * 19, 1), top + up / 2), Vector3(13.4 if k else 14.4, up, 13)); hip(sh, c + Vector2(k * 19, 1), X, 14.5 if k else 15.5, 14, top + up + .2, 3.4 if k else 4.2, "rooforange" if k else "roofnavy")
@@ -598,8 +668,11 @@ func _site() -> void:
 		for e in [-.3, .3]: var z := Vector2.from_angle(m + e) * 21.7; sput("topiary", z.x, z.y, 0, .8, .1); sput("shrub", z.x + .8, z.y + .8, 0, .7, .1)
 		for e in [-.52, .52]: var z := Vector2.from_angle(m + e) * 31; sput("bench", z.x, z.y, yaw_of(-z)); var z2 := Vector2.from_angle(m + e * .8) * 34; sput("lamppost", z2.x, z2.y, yaw_of(-z2))
 	# ----- ทางเดินหลังคากระจก -----
+	var by := BASE + LINK * FH
 	for e in [-1, 1]:
-		walkway(Vector2(26 * e, -41), Vector2(45 * e, -23.5)); walkway(Vector2(45 * e, 23.5), Vector2(26 * e, 40)); walkway(Vector2(28 * e, 57), Vector2(47 * e, 73))
+		bridge([Vector2(25.4 * e, -42), Vector2(25.4 * e, -39), Vector2(43 * e, -20.4), Vector2(46 * e, -20.4)], by) # หอประชุม - วิทยาศาสตร์ / หอสมุด
+		bridge([Vector2(46 * e, 20.4), Vector2(43 * e, 20.4), Vector2(29.3 * e, 44.6), Vector2(29.3 * e, 47.7)], by) # วิทยาศาสตร์ / หอสมุด - อำนวยการ
+		bridge_hub(e, by); bridge([Vector2(29.3 * e, 52.3), Vector2(29.3 * e, 55), Vector2(44.8 * e, 75.4), Vector2(48 * e, 75.4)], by, 2.6) # อำนวยการ - อาคาร 3 / 4
 	# ----- สวนในอาคาร 4 แปลง -----
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
@@ -627,14 +700,6 @@ func _site() -> void:
 	# ธงโบก
 	var fm := PlaneMesh.new(); fm.size = Vector2(5.4, 3.6); fm.subdivide_width = 24; fm.subdivide_depth = 4; fm.orientation = PlaneMesh.FACE_Z; var fl := mi(n, "Flag", fm); fl.position = v3(fp, 19.3) + Vector3(2.8, 0, 0); var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/flag.gdshader"); fl.material_override = sm
 	own(n, n); var ps := PackedScene.new(); ps.pack(n); ResourceSaver.save(ps, "res://map/Site.scn", ResourceSaver.FLAG_COMPRESS); var inst: Node = load("res://map/Site.scn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE); school.add_child(inst); inst.owner = school
-
-func walkway(a: Vector2, b: Vector2) -> void:
-	var d := (b - a).normalized(); var n := d.orthogonal(); var l := a.distance_to(b); var w := 1.7; G.poly("granito", PackedVector2Array([a + n * w, b + n * w, b - n * w, a - n * w]), .05)
-	for e in [-1, 1]: G.quadn("glassgreen", v3(a + n * w * 1.15 * e, 3.3), v3(b + n * w * 1.15 * e, 3.3), v3(b, 4.0), v3(a, 4.0), Vector3.UP); G.bar("alu", v3(a + n * w * e, 3.3), v3(b + n * w * e, 3.3), .14)
-	G.bar("alu", v3(a, 4.0), v3(b, 4.0), .12); var k := int(l / 3)
-	for i in k + 1:
-		var c := a + d * l * i / k
-		for e in [-1, 1]: G.bar("alu", v3(c + n * w * 1.15 * e, 3.28), v3(c, 3.98), .07); if i % 2 == 0: G.cyl("alu", v3(c + n * w * e, 0), .08, 3.3, 8); GC.box(v3(c + n * w * e, 1.2), Vector3(.16, 2.4, .16))
 
 func _fence() -> void: # รั้ว + ประตู
 	var gates := {"S": [[-9.5, 9.5], [99, 105]], "N": [[92, 102]]}

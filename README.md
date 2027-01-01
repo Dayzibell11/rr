@@ -7,6 +7,9 @@
 |---|---|
 | ![มุมสูง](docs/aerial.jpg) | ![ห้องเรียน](docs/class.jpg) |
 | ![โรงยิม](docs/gym.jpg) | ![ห้องแล็บ](docs/lab.jpg) |
+| ![บนสะพานเชื่อม](docs/bridge.jpg) | ![สะพานเชื่อม](docs/bridge_out.jpg) |
+
+**สะพานเชื่อมหลังคากระจก 6 เส้นที่ชั้น 2** เดินถึงกันได้โดยไม่ต้องลงพื้น: หอประชุม ↔ วิทยาศาสตร์ / หอสมุด ↔ อำนวยการ ↔ อาคาร 3 / อาคาร 4
 
 ## เปิดใน Godot
 1. ใช้ **Godot 4.4 ขึ้นไป** กด Import แล้วเลือก `project.godot` (ครั้งแรกรอนำเข้าเทคเจอร์สักครู่)
@@ -37,6 +40,7 @@
 godot --path . -s tools/build/build_map.gd                  # สร้างแผนที่ใหม่ (ทับไฟล์ใน map/ props/ materials/)
 godot --headless --path . -s tools/test/walk_test.gd         # ตรวจว่าเดินเข้าได้ทุกห้อง
 godot --headless --fixed-fps 60 --path . -s tools/test/play_test.gd -- 1401 9201   # ผู้เล่นจริงวิ่งไปที่ห้อง
+godot --headless --fixed-fps 60 --path . -s tools/test/play_test.gd -- from=5205 floor=2 3201 4201   # ตรวจสะพานเชื่อมชั้น 2
 godot --path . -s tools/export_glb.gd && python tools/make_blend.py                # ส่งออกไป Blender (pip install bpy)
 ```
 อย่าใส่ `--headless` ตอนสร้างแผนที่หรือส่งออก เพราะโหมดนั้นไม่เก็บตำแหน่งเฟอร์นิเจอร์
